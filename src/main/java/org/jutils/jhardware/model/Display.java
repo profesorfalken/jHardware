@@ -78,17 +78,19 @@ public class Display implements Serializable {
      * @return the current width in pixels, or {@code null} when unavailable
      */
     public Integer getWidth() {
-        return dimension(0);
+        int[] dimensions = dimensions();
+        return dimensions == null ? null : dimensions[0];
     }
 
     /**
      * @return the current height in pixels, or {@code null} when unavailable
      */
     public Integer getHeight() {
-        return dimension(1);
+        int[] dimensions = dimensions();
+        return dimensions == null ? null : dimensions[1];
     }
 
-    private Integer dimension(int index) {
+    private int[] dimensions() {
         if (currentResolution == null) {
             return null;
         }
@@ -97,8 +99,9 @@ public class Display implements Serializable {
             return null;
         }
         try {
-            int value = Integer.parseInt(parts[index].trim());
-            return value > 0 ? value : null;
+            int width = Integer.parseInt(parts[0].trim());
+            int height = Integer.parseInt(parts[1].trim());
+            return width > 0 && height > 0 ? new int[] {width, height} : null;
         } catch (NumberFormatException ex) {
             return null;
         }

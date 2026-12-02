@@ -22,6 +22,9 @@ import java.util.Objects;
  * <p>Caching is disabled by default. Enable it explicitly when several
  * components are read in a short period (for example, a monitoring dashboard)
  * and stale values for a few seconds are acceptable.</p>
+ *
+ * <p>Cached components are shared mutable model objects. Treat them as
+ * read-only; mutating one can affect subsequent cache reads.</p>
  */
 public final class CachePolicy {
 
@@ -49,6 +52,11 @@ public final class CachePolicy {
         if (ttl.isZero() || ttl.isNegative()) {
             throw new IllegalArgumentException("ttl must be positive");
         }
+        try {
+            ttl.toNanos();
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("ttl is too large", ex);
+        }
         return new CachePolicy(ttl);
     }
 
@@ -58,6 +66,22 @@ public final class CachePolicy {
 
     public Duration getTtl() {
         return ttl;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof CachePolicy)) {
+            return false;
+        }
+        return ttl.equals(((CachePolicy) other).ttl);
+    }
+
+    @Override
+    public int hashCode() {
+        return ttl.hashCode();
     }
 
     @Override

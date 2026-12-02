@@ -17,6 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+
 import org.junit.jupiter.api.Test;
 import org.jutils.jhardware.info.InfoType;
 import org.jutils.jhardware.model.BiosInfo;
@@ -55,6 +60,28 @@ class HardwareSnapshotTest {
         assertSame(gpus, snapshot.getGraphicsCards());
         assertEquals(8, snapshot.getAll().size());
         assertSame(cpu, snapshot.get(InfoType.PROCESSOR));
+    }
+
+    @Test
+    void snapshotRoundTripsThroughSerialization() throws Exception {
+        ProcessorInfo cpu = new ProcessorInfo();
+        cpu.setModelName("Serializable CPU");
+        HardwareSnapshot original = new HardwareSnapshot(cpu, new MemoryInfo(),
+                new BiosInfo(), new MotherboardInfo(), new OSInfo(), new NetworkInfo(),
+                new DisplayInfo(), new GraphicsCardInfo());
+
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(original);
+        }
+        HardwareSnapshot copy;
+        try (ObjectInputStream in = new ObjectInputStream(
+                new ByteArrayInputStream(bytes.toByteArray()))) {
+            copy = (HardwareSnapshot) in.readObject();
+        }
+
+        assertEquals("Serializable CPU", copy.getProcessor().getModelName());
+        assertEquals(8, copy.getAll().size());
     }
 
     @Test

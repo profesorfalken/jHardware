@@ -183,7 +183,7 @@ service.invalidateAll();
 ```
 
 `HardwareInfo.getSnapshot()` returns a snapshot from the non-caching static
-service. Cached component objects are shared; treat them as read-only.
+service. Cached component objects are shared; treat them as read-only. Cache misses for different component types load independently.
 
 ### Typed accessors
 
@@ -226,7 +226,7 @@ java -jar target/jHardware-1.1.0-jar-with-dependencies.jar
 mvn -Pcoverage verify
 ```
 
-The suite contains 125 tests: parser fixtures for Linux and Windows, serialization
+The suite contains 134 tests: parser fixtures for Linux and Windows, serialization
 tests, command-runner timeout tests and guarded Linux integration tests. Windows
 parser behavior is covered without needing a Windows runner; a Windows CI job
 runs the platform-independent tests. The suite is also executed on a real

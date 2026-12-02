@@ -18,14 +18,23 @@ API is binary and source compatible with 1.0.0.
 - Typed accessors: `ProcessorInfo.getMhzValue()`, `getNumCoresValue()` and
   `getTemperatureCelsius()`; `Display.getWidth()`/`getHeight()`; and
   `OSInfo.getLastBootInstant()`.
-- Cache, snapshot and typed-accessor tests; the suite now contains 125 tests.
+- Cache, snapshot and typed-accessor tests; the suite now contains 134 tests.
 
 ### Changed
 
 - Caching is disabled by default, preserving the one-shot behavior of 1.0.x.
+- Cache misses are serialized per component, so unrelated components can load concurrently.
 - `HardwareInfoService` accepts an optional `CachePolicy` in a new constructor.
+- Cached components are shared mutable model objects and are documented as read-only.
 - Documentation covers caching, aggregate snapshots and typed accessors.
 - Version bumped to 1.1.0 and SCM tag to `v1.1.0`.
+
+### Fixed
+
+- `OSInfo.getLastBootInstant()` now accepts Windows CIM offsets and offset-less values on Java 8.
+- `Display.getWidth()`/`getHeight()` require both resolution dimensions to be valid.
+- `CachePolicy.ttl` rejects durations that overflow nanoseconds with `IllegalArgumentException`.
+- `HardwareInfoService.getInfo(null)` keeps the 1.0.0 `IllegalArgumentException` contract.
 
 ## [1.0.0] - 2026-11-12
 

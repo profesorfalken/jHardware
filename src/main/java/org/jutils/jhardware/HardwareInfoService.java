@@ -15,6 +15,8 @@ package org.jutils.jhardware;
 
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
 import java.util.concurrent.ConcurrentMap;
 import org.jutils.jhardware.info.HardwareFactory;
 import org.jutils.jhardware.info.InfoType;
@@ -49,9 +51,12 @@ public final class HardwareInfoService {
     private final CommandRunner commandRunner;
     private final CachePolicy cachePolicy;
     private final long ttlNanos;
+    private final LongSupplier nanoTime;
     private final ConcurrentMap<InfoType, CacheEntry> cache
             = new ConcurrentHashMap<>();
-    private final Object cacheLock = new Object();
+    private final ConcurrentMap<InfoType, Object> loadLocks
+            = new ConcurrentHashMap<>();
+    private final AtomicLong generation = new AtomicLong();
 
     /**
      * Creates a service for the current machine without caching.
@@ -76,6 +81,11 @@ public final class HardwareInfoService {
      */
     public HardwareInfoService(OsFamily osFamily, CommandRunner commandRunner,
             CachePolicy cachePolicy) {
+        this(osFamily, commandRunner, cachePolicy, System::nanoTime);
+    }
+
+    HardwareInfoService(OsFamily osFamily, CommandRunner commandRunner,
+            CachePolicy cachePolicy, LongSupplier nanoTime) {
         this.osFamily = osFamily == null ? OsFamily.current() : osFamily;
         this.commandRunner = commandRunner == null
                 ? SystemCommandRunner.defaultRunner() : commandRunner;
@@ -83,6 +93,7 @@ public final class HardwareInfoService {
                 ? CachePolicy.disabled() : cachePolicy;
         this.ttlNanos = this.cachePolicy.isEnabled()
                 ? this.cachePolicy.getTtl().toNanos() : 0L;
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
     }
 
     public OsFamily getOsFamily() {
@@ -134,7 +145,11 @@ public final class HardwareInfoService {
     }
 
     /**
-     * Reads every component once and returns the aggregate snapshot.
+     * Reads every component and returns the aggregate snapshot.
+     *
+     * <p>Components are read sequentially. Without caching they are not an
+     * atomic system snapshot; with caching, each component follows its own
+     * TTL.</p>
      *
      * @return the snapshot
      */
@@ -146,28 +161,34 @@ public final class HardwareInfoService {
 
     /**
      * @param type component type
-     * @return the component snapshot
+     * @return the component snapshot; with caching enabled this is the shared
+     *         cached instance, so callers must treat it as read-only
+     * @throws IllegalArgumentException when {@code type} is {@code null}
      */
     public ComponentInfo getInfo(InfoType type) {
-        Objects.requireNonNull(type, "type");
+        if (type == null) {
+            throw new IllegalArgumentException("type must not be null");
+        }
         if (!cachePolicy.isEnabled()) {
             return load(type);
         }
 
-        long now = System.nanoTime();
         CacheEntry entry = cache.get(type);
-        if (entry != null && entry.isValid(now, ttlNanos)) {
+        if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
             return entry.value;
         }
 
-        synchronized (cacheLock) {
-            now = System.nanoTime();
+        Object lock = loadLocks.computeIfAbsent(type, key -> new Object());
+        synchronized (lock) {
             entry = cache.get(type);
-            if (entry != null && entry.isValid(now, ttlNanos)) {
+            if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
                 return entry.value;
             }
+            long generationBeforeLoad = generation.get();
             ComponentInfo value = load(type);
-            cache.put(type, new CacheEntry(value, now));
+            if (generation.get() == generationBeforeLoad) {
+                cache.put(type, new CacheEntry(value, nanoTime.getAsLong()));
+            }
             return value;
         }
     }
@@ -178,13 +199,16 @@ public final class HardwareInfoService {
      * @param type component type
      */
     public void invalidate(InfoType type) {
-        cache.remove(Objects.requireNonNull(type, "type"));
+        Objects.requireNonNull(type, "type");
+        generation.incrementAndGet();
+        cache.remove(type);
     }
 
     /**
      * Removes every cached component.
      */
     public void invalidateAll() {
+        generation.incrementAndGet();
         cache.clear();
     }
 

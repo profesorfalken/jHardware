@@ -59,6 +59,41 @@ class TypedAccessorsTest {
     }
 
     @Test
+    void osParsesLastBootWithoutOffsetAsUtc() {
+        OSInfo info = new OSInfo();
+        info.setLastBootTime("2026-11-11T15:58:22");
+
+        assertEquals(Instant.parse("2026-11-11T15:58:22Z"),
+                info.getLastBootInstant());
+    }
+
+    @Test
+    void osParsesLastBootOffsetOnJava8() {
+        OSInfo info = new OSInfo();
+        info.setLastBootTime("2026-11-11T15:58:22+01:00");
+
+        assertEquals(Instant.parse("2026-11-11T14:58:22Z"),
+                info.getLastBootInstant());
+    }
+
+    @Test
+    void displayAcceptsUppercaseSeparatorAndRejectsTrailingText() {
+        Display display = new Display();
+        display.setCurrentResolution("1920X1080");
+
+        assertEquals(1920, display.getWidth());
+        assertEquals(1080, display.getHeight());
+
+        display.setCurrentResolution("1920x");
+        assertNull(display.getWidth());
+        assertNull(display.getHeight());
+
+        display.setCurrentResolution("x1080");
+        assertNull(display.getWidth());
+        assertNull(display.getHeight());
+    }
+
+    @Test
     void osParsesLastBootInstant() {
         OSInfo info = new OSInfo();
         info.setLastBootTime("2026-11-11T15:58:22Z");

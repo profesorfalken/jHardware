@@ -32,9 +32,10 @@ import org.jutils.jhardware.model.ProcessorInfo;
 /**
  * Aggregate of all hardware components.
  *
- * <p>Use {@link HardwareInfoService#getSnapshot()} to obtain a consistent set of
- * typed components in one call. The individual components are the same mutable
- * model objects returned by the service; treat them as read-only.</p>
+ * <p>Use {@link HardwareInfoService#getSnapshot()} to obtain the components in
+ * one call. They are read sequentially and are not an atomic system snapshot.
+ * The individual components are the same mutable model objects returned by the
+ * service; treat them as read-only.</p>
  */
 public final class HardwareSnapshot implements Serializable {
 
@@ -126,10 +127,25 @@ public final class HardwareSnapshot implements Serializable {
      * @return the component, never {@code null}
      */
     public ComponentInfo get(InfoType type) {
-        ComponentInfo component = getAll().get(Objects.requireNonNull(type, "type"));
-        if (component == null) {
-            throw new IllegalArgumentException("Unknown component type: " + type);
+        switch (Objects.requireNonNull(type, "type")) {
+            case PROCESSOR:
+                return processor;
+            case MEMORY:
+                return memory;
+            case BIOS:
+                return bios;
+            case MOTHERBOARD:
+                return motherboard;
+            case OS:
+                return os;
+            case NETWORK:
+                return network;
+            case DISPLAY:
+                return displays;
+            case GRAPHICSCARD:
+                return graphicsCards;
+            default:
+                throw new IllegalArgumentException("Unknown component type: " + type);
         }
-        return component;
     }
 }

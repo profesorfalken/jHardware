@@ -38,6 +38,12 @@ class CachePolicyTest {
     }
 
     @Test
+    void ttlMustFitInNanoseconds() {
+        assertThrows(IllegalArgumentException.class,
+                () -> CachePolicy.ttl(Duration.ofSeconds(Long.MAX_VALUE)));
+    }
+
+    @Test
     void ttlMustBePositive() {
         assertThrows(IllegalArgumentException.class,
                 () -> CachePolicy.ttl(Duration.ZERO));
