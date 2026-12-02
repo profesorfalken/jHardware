@@ -32,9 +32,11 @@ import org.jutils.jhardware.model.ProcessorInfo;
  * target a different OS family or run tests should instantiate
  * {@link HardwareInfoService} directly.</p>
  *
- * <p>Every snapshot is a one-shot read: no values are cached. Snapshot objects
- * expose the raw payload in {@link ComponentInfo#getFullInfo()} and any
- * non-fatal problem in {@link ComponentInfo#getWarnings()}.</p>
+ * <p>The static facade uses a non-caching service. Use
+ * {@link HardwareInfoService} with a {@link CachePolicy} when opt-in caching is
+ * needed. Snapshot objects expose the raw payload in
+ * {@link ComponentInfo#getFullInfo()} and any non-fatal problem in
+ * {@link ComponentInfo#getWarnings()}.</p>
  */
 public class HardwareInfo {
 
@@ -112,6 +114,13 @@ public class HardwareInfo {
      */
     public static ComponentInfo getInfo(InfoType type) {
         return SERVICE.getInfo(type);
+    }
+
+    /**
+     * @return every component in one aggregate snapshot
+     */
+    public static HardwareSnapshot getSnapshot() {
+        return SERVICE.getSnapshot();
     }
 
     /**
