@@ -13,6 +13,12 @@
  */
 package org.jutils.jhardware.model;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+
 /**
  * Operating-system information.
  */
@@ -58,5 +64,29 @@ public class OSInfo extends AbstractComponentInfo {
 
     public void setManufacturer(String manufacturer) {
         this.manufacturer = manufacturer;
+    }
+
+    /**
+     * @return the last boot time as an {@link Instant}, or {@code null} when
+     *         unavailable/not parseable; values without an offset are
+     *         interpreted as UTC
+     */
+    public Instant getLastBootInstant() {
+        if (lastBootTime == null || lastBootTime.trim().isEmpty()) {
+            return null;
+        }
+        String value = lastBootTime.trim();
+        try {
+            // OffsetDateTime, unlike Instant.parse on Java 8/11, accepts
+            // offsets such as +01:00 emitted by the Windows CIM formatter.
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException ex) {
+            try {
+                // CIM values without an offset are treated as UTC.
+                return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC);
+            } catch (DateTimeParseException ignored) {
+                return null;
+            }
+        }
     }
 }

@@ -111,4 +111,48 @@ public class ProcessorInfo extends AbstractComponentInfo {
     public void setTemperature(String temperature) {
         this.temperature = temperature;
     }
+
+    /**
+     * @return the clock speed in MHz, or {@code null} when unavailable/invalid
+     */
+    public Double getMhzValue() {
+        return parseDouble(mhz);
+    }
+
+    /**
+     * @return the core count, or {@code null} when unavailable/invalid
+     */
+    public Integer getNumCoresValue() {
+        return parseInteger(numCores);
+    }
+
+    /**
+     * @return the temperature in Celsius, or {@code null} when unavailable
+     */
+    public Double getTemperatureCelsius() {
+        return parseDouble(temperature);
+    }
+
+    private static Double parseDouble(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            double parsed = Double.parseDouble(value.trim());
+            return Double.isFinite(parsed) ? parsed : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private static Integer parseInteger(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
 }
