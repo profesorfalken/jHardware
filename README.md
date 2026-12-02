@@ -10,7 +10,7 @@ Cross-platform hardware information for Java. jHardware returns typed snapshots
 for the CPU, memory, BIOS, motherboard, operating system, network interfaces,
 displays and graphics cards, plus the complete raw payload when you need it.
 
-**Version 1.0.0 targets Java 8 and supports Linux and Windows.** macOS is not
+**Version 1.1.0 targets Java 8 and supports Linux and Windows.** macOS is not
 supported and fails with a clear `UnsupportedOperatingSystemException` instead
 of returning partial data.
 
@@ -70,14 +70,14 @@ Maven:
 <dependency>
     <groupId>org.jhardware</groupId>
     <artifactId>jHardware</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```groovy
-implementation 'org.jhardware:jHardware:1.0.0'
+implementation 'org.jhardware:jHardware:1.1.0'
 ```
 
 ## Usage
@@ -125,8 +125,8 @@ HardwareInfo.getGraphicsCardInfo();
 - Display modes use `WIDTHxHEIGHT@REFRESH` (for example `1920x1080@60.00`).
 - Network types are `ethernet`, `wireless`, `bridge`, `loopback`,
   `point-to-point` or `virtual`.
-- Every component call performs a fresh read; the only cache is the
-  `DirectXInfoLoader` dxdiag report. On Windows,
+- By default every component call performs a fresh read. `HardwareInfoService`
+  supports opt-in TTL caching; `DirectXInfoLoader` also caches the dxdiag report. On Windows,
   network snapshots include a warning because the JDK does not expose
   per-interface traffic counters (the old global `netstat` totals were
   misleading and were removed).
@@ -141,16 +141,60 @@ import java.time.Duration;
 import org.jutils.jhardware.HardwareInfoService;
 import org.jutils.jhardware.util.OsFamily;
 import org.jutils.jhardware.util.SystemCommandRunner;
+import org.jutils.jhardware.model.MemoryInfo;
 
 HardwareInfoService service = new HardwareInfoService(
         OsFamily.LINUX,
         new SystemCommandRunner(Duration.ofSeconds(5)));
 
-var memory = service.getMemoryInfo();
+MemoryInfo memory = service.getMemoryInfo();
 ```
 
 `CommandRunner` is a single-method interface, so tests can supply canned
 `CommandResult` values without spawning processes.
+
+### Caching and aggregate snapshots
+
+Caching is opt-in; the default service keeps the one-shot behavior of 1.0.x.
+Use `CachePolicy.ttl` when reading the same component repeatedly and a few
+seconds of staleness are acceptable:
+
+```java
+import java.time.Duration;
+import org.jutils.jhardware.CachePolicy;
+import org.jutils.jhardware.HardwareSnapshot;
+import org.jutils.jhardware.HardwareInfoService;
+import org.jutils.jhardware.util.OsFamily;
+import org.jutils.jhardware.util.SystemCommandRunner;
+
+HardwareInfoService service = new HardwareInfoService(
+        OsFamily.current(),
+        new SystemCommandRunner(),
+        CachePolicy.ttl(Duration.ofSeconds(30)));
+
+HardwareSnapshot snapshot = service.getSnapshot();
+
+System.out.println(snapshot.getProcessor().getModelName());
+System.out.println(snapshot.getMemory().getTotalMemoryBytes());
+System.out.println(snapshot.getOs().getLastBootInstant());
+
+// Force a refresh when needed
+service.invalidateAll();
+```
+
+`HardwareInfo.getSnapshot()` returns a snapshot from the non-caching static
+service. Cached component objects are shared; treat them as read-only.
+
+### Typed accessors
+
+In addition to the raw string getters, common values have parsed accessors:
+
+- `ProcessorInfo.getMhzValue()`, `getNumCoresValue()` and
+  `getTemperatureCelsius()`.
+- `Display.getWidth()` and `getHeight()`.
+- `OSInfo.getLastBootInstant()`.
+
+They return `null` when the value is missing or cannot be parsed.
 
 ## Error handling
 
@@ -176,13 +220,13 @@ source and Javadoc jars.
 ```bash
 # Executable jar with every runtime dependency
 mvn -Pwith-dependencies package
-java -jar target/jHardware-1.0.0-jar-with-dependencies.jar
+java -jar target/jHardware-1.1.0-jar-with-dependencies.jar
 
 # Coverage report (JaCoCo)
 mvn -Pcoverage verify
 ```
 
-The suite contains 110 tests: parser fixtures for Linux and Windows, serialization
+The suite contains 125 tests: parser fixtures for Linux and Windows, serialization
 tests, command-runner timeout tests and guarded Linux integration tests. Windows
 parser behavior is covered without needing a Windows runner; a Windows CI job
 runs the platform-independent tests. The suite is also executed on a real
@@ -199,7 +243,7 @@ setters, `HardwareFactory`, `HardwareInfoUtils`, `OSDetector`,
 default methods, so third-party implementations also remain valid.
 
 The serialized form is **not compatible**: models gained fields and a common
-superclass. Do not deserialize 0.8.6 snapshots into 1.0.0.
+superclass. Do not deserialize 0.8.6 snapshots into 1.x.
 
 Behavioral differences are intentional:
 
@@ -215,7 +259,7 @@ Behavioral differences are intentional:
 
 ## Migration from 0.8.6
 
-Version 1.0.0 is a major release:
+Version 1.0.0 was a major release; 1.1.0 is backward compatible with it:
 
 - Java 8 or newer is required.
 - JUnit 5 replaces JUnit 4; `mvn test` now works with current Surefire.
