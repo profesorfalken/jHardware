@@ -73,4 +73,34 @@ public class Display implements Serializable {
         this.supportedResolutions = supportedResolutions == null
                 ? new String[0] : supportedResolutions.clone();
     }
+
+    /**
+     * @return the current width in pixels, or {@code null} when unavailable
+     */
+    public Integer getWidth() {
+        return dimension(0);
+    }
+
+    /**
+     * @return the current height in pixels, or {@code null} when unavailable
+     */
+    public Integer getHeight() {
+        return dimension(1);
+    }
+
+    private Integer dimension(int index) {
+        if (currentResolution == null) {
+            return null;
+        }
+        String[] parts = currentResolution.trim().split("[xX]");
+        if (parts.length != 2) {
+            return null;
+        }
+        try {
+            int value = Integer.parseInt(parts[index].trim());
+            return value > 0 ? value : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
 }

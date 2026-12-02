@@ -59,4 +59,19 @@ public class OSInfo extends AbstractComponentInfo {
     public void setManufacturer(String manufacturer) {
         this.manufacturer = manufacturer;
     }
+
+    /**
+     * @return the last boot time as an {@link Instant}, or {@code null} when
+     *         unavailable/not parseable
+     */
+    public java.time.Instant getLastBootInstant() {
+        if (lastBootTime == null || lastBootTime.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return java.time.Instant.parse(lastBootTime.trim());
+        } catch (java.time.format.DateTimeParseException ex) {
+            return null;
+        }
+    }
 }
