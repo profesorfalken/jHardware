@@ -8,9 +8,10 @@
 
 Cross-platform hardware information for Java. jHardware returns typed snapshots
 for the CPU, memory, BIOS, motherboard, operating system, network interfaces,
-displays and graphics cards, plus the raw data when you need it.
+displays, graphics cards, battery and storage devices, plus the raw data when you
+need it.
 
-**Version 1.1.0 supports Java 8+ on Linux and Windows.** macOS is not supported
+**Version 1.2.0 supports Java 8+ on Linux and Windows.** macOS is not supported
 in 1.x.
 
 ## Installation
@@ -21,14 +22,14 @@ Maven:
 <dependency>
     <groupId>org.jhardware</groupId>
     <artifactId>jHardware</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```groovy
-implementation 'org.jhardware:jHardware:1.1.0'
+implementation 'org.jhardware:jHardware:1.2.0'
 ```
 
 ## Quick start
@@ -40,7 +41,8 @@ import org.jutils.jhardware.model.ProcessorInfo;
 ProcessorInfo cpu = HardwareInfo.getProcessorInfo();
 
 System.out.println("Model: " + cpu.getModelName());
-System.out.println("Cores: " + cpu.getNumCores());
+System.out.println("Physical cores: " + cpu.getPhysicalCores());
+System.out.println("Logical cores: " + cpu.getLogicalCores());
 System.out.println("Temperature: " + cpu.getTemperature());
 
 for (String warning : cpu.getWarnings()) {
@@ -58,10 +60,33 @@ HardwareInfo.getOSInfo();
 HardwareInfo.getNetworkInfo();
 HardwareInfo.getDisplayInfo();
 HardwareInfo.getGraphicsCardInfo();
+HardwareInfo.getBatteryInfo();
+HardwareInfo.getStorageInfo();
 ```
 
 By default each call performs a fresh read. No cache is needed for one-shot
 checks.
+
+## New in 1.2.0
+
+The existing models gained optional fields for inventory and diagnostics:
+
+- **CPU:** physical/logical cores, socket, L2/L3 cache bytes, feature flags and
+  virtualization state.
+- **Memory:** swap, buffers, cached memory and memory modules (modules are most
+  complete on Windows).
+- **BIOS:** SMBIOS version, firmware type and Secure Boot state when readable.
+- **Motherboard:** serial number, asset tag, chassis type and system UUID when
+  exposed by the platform.
+- **OS:** build number, architecture, install date, uptime, hostname and locale.
+- **Network:** speed, MTU, state, gateway, errors and dropped packets.
+- **Displays:** EDID identity fields, diagonal size, connector, primary flag and
+  brightness.
+- **Graphics cards:** VRAM, driver version/date, PCI id, current mode and status.
+- **New components:** `BatteryInfo`, `StorageInfo`, `DiskInfo` and
+  `PartitionInfo`.
+
+All fields are nullable when the platform does not expose them.
 
 ## Optional: aggregate snapshot
 
@@ -78,10 +103,11 @@ HardwareSnapshot snapshot = HardwareInfo.getSnapshot();
 
 System.out.println(snapshot.getProcessor().getModelName());
 System.out.println(snapshot.getMemory().getTotalMemoryBytes());
-System.out.println(snapshot.getOs().getLastBootInstant());
+System.out.println(snapshot.getBattery().getChargePercent());
+System.out.println(snapshot.getStorage().getDisks().size());
 ```
 
-The snapshot contains all eight components and can also be queried by type:
+The snapshot contains all ten components and can also be queried by type:
 
 ```java
 ComponentInfo cpu = snapshot.get(InfoType.PROCESSOR);
@@ -128,9 +154,11 @@ Raw string getters remain available. Common values also have parsed accessors:
 |---|---|---|
 | `ProcessorInfo` | `getMhzValue()` | `Double` MHz |
 | `ProcessorInfo` | `getNumCoresValue()` | `Integer` cores |
+| `ProcessorInfo` | `getPhysicalCoresValue()` / `getLogicalCoresValue()` | `Integer` cores |
 | `ProcessorInfo` | `getTemperatureCelsius()` | `Double` °C |
 | `Display` | `getWidth()` / `getHeight()` | `Integer` pixels |
-| `OSInfo` | `getLastBootInstant()` | `Instant` |
+| `OSInfo` | `getLastBootInstant()` / `getInstallInstant()` | `Instant` |
+| `GraphicsCard` | `getDriverDateInstant()` | `Instant` |
 
 They return `null` when the value is missing or cannot be parsed.
 
@@ -140,13 +168,17 @@ They return `null` when the value is missing or cannot be parsed.
   never `null`.
 - `getWarnings()` explains non-fatal omissions.
 - `getFullInfo()` exposes every raw key/value pair for the component.
-- Memory provides both the platform string and normalized `*Bytes` values.
+- Memory, storage and battery capacities use bytes, Wh or percentages as
+  documented by each getter.
 - Temperatures are Celsius, or `NOT DETECTED`.
 - Display modes use `WIDTHxHEIGHT@REFRESH`, for example `1920x1080@60.00`.
 - Network types are `ethernet`, `wireless`, `bridge`, `loopback`,
   `point-to-point` or `virtual`.
+- Serial numbers, UUIDs and asset tags are hardware identifiers; treat them as
+  sensitive data.
 
-Missing optional tools produce empty values and warnings instead of exceptions.
+Missing optional tools or permissions produce empty values and warnings instead
+of exceptions.
 
 ## Platform support
 
@@ -160,6 +192,8 @@ Missing optional tools produce empty values and warnings instead of exceptions.
 | Network interfaces | Yes | Yes |
 | Displays | Yes | Yes |
 | Graphics cards | Yes | Yes |
+| Battery | Yes | Yes |
+| Storage | Yes | Yes |
 
 Linux reads `/proc` and `/sys`. Optional tools improve the result when present:
 
@@ -168,12 +202,13 @@ Linux reads `/proc` and `/sys`. Optional tools improve the result when present:
 - `dmidecode` for BIOS/motherboard details.
 - `lsb_release` when `/etc/os-release` is missing.
 
-No provider invokes `sudo`.
+No provider invokes `sudo`. Memory-module details and some serial numbers may be
+unavailable without privileges.
 
-Windows uses WMI, PowerShell and `dxdiag`. JNA may print a native-access warning
-on JDK 24+; the `jar-with-dependencies` manifest enables native access for
-standalone runs. Per-interface traffic counters are not available through the
-JDK, so Windows network snapshots include a warning.
+Windows uses WMI, PowerShell, `dxdiag` and EDID/WMI monitor data. JNA may print a
+native-access warning on JDK 24+; the `jar-with-dependencies` manifest enables
+native access for standalone runs. Per-interface traffic counters are not
+available through the JDK, so Windows network snapshots include a warning.
 
 macOS is not supported in 1.x.
 
@@ -190,11 +225,12 @@ macOS is not supported in 1.x.
 ## Compatibility
 
 The public and protected API is binary and source compatible with 0.8.6.
-1.1.0 is additive: existing calls to `HardwareInfo` and the component models keep
-working, and caching/snapshots are optional.
+1.2.0 is additive: existing calls to `HardwareInfo`, the component models, and
+the 1.0/1.1 constructors keep working.
 
-The serialized form is not compatible with 0.8.6: do not deserialize old
-snapshots into 1.x.
+The serialized form is not compatible with 0.8.6 or 1.1: fields were added to
+the models and to `HardwareSnapshot`. Do not deserialize old snapshots into
+1.2.0.
 
 Behavioral differences from 0.8.6 are intentional:
 
@@ -210,7 +246,7 @@ Behavioral differences from 0.8.6 are intentional:
 ```bash
 mvn verify
 mvn -Pwith-dependencies package
-java -jar target/jHardware-1.1.0-jar-with-dependencies.jar
+java -jar target/jHardware-1.2.0-jar-with-dependencies.jar
 ```
 
 `mvn -Pcoverage verify` generates the JaCoCo report.

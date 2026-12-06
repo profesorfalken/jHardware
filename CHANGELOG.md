@@ -4,6 +4,45 @@ All notable changes to jHardware are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-06
+
+Hardware inventory release. Java 8 remains the minimum; the public/protected API
+is additive and source/binary compatible with 1.1.0.
+
+### Added
+
+- CPU inventory: physical/logical cores, socket, L2/L3 cache bytes, feature flags
+  and virtualization state.
+- Memory inventory: swap, buffers, cached memory and memory modules.
+- BIOS inventory: SMBIOS version, firmware type and Secure Boot state when
+  available.
+- Motherboard inventory: serial number, asset tag, chassis type and system UUID.
+- OS inventory: build number, architecture, install date, uptime, hostname and
+  locale.
+- Network inventory: speed, MTU, state, gateway, errors and dropped packets.
+- Display inventory: manufacturer/model/serial EDID fields, diagonal size,
+  connector, primary flag and brightness.
+- Graphics-card inventory: VRAM, driver version/date, PCI id, current mode and
+  status.
+- `BatteryInfo` with charge, capacity, health, cycles, voltage and power draw.
+- `StorageInfo`, `DiskInfo` and `PartitionInfo` with disks, partitions, sizes and
+  mount information.
+- `InfoType.BATTERY` and `InfoType.STORAGE`, plus factory, service, facade and
+  snapshot support for the new components.
+- Tests for the new models, parsers, EDID, battery, storage and serialization;
+  the suite now contains 151 tests.
+
+### Changed
+
+- `HardwareSnapshot` now contains ten components. The 1.1 eight-argument
+  constructor is retained and creates empty battery/storage components.
+- `HardwareSnapshot.getAll()` includes `BATTERY` and `STORAGE`.
+- The serialized form changed because model and snapshot fields were added; do
+  not deserialize 1.1 snapshots into 1.2.
+- Memory-module details are most complete on Windows; Linux may require
+  privileges. Serial numbers, UUIDs and asset tags are hardware identifiers.
+- Version bumped to 1.2.0 and SCM tag to `v1.2.0`.
+
 ## [1.1.0] - 2026-12-02
 
 API and performance release. Java 8 remains the minimum, and the public/protected
