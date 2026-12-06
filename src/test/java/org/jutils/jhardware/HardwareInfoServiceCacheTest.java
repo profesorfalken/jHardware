@@ -168,8 +168,10 @@ class HardwareInfoServiceCacheTest {
         assertNotNull(snapshot.getNetwork());
         assertNotNull(snapshot.getDisplays());
         assertNotNull(snapshot.getGraphicsCards());
-        assertEquals(8, snapshot.getAll().size());
+        assertEquals(10, snapshot.getAll().size());
         assertTrue(snapshot.get(InfoType.PROCESSOR)
                 == snapshot.getProcessor());
+        assertNotNull(snapshot.getBattery());
+        assertNotNull(snapshot.getStorage());
     }
 }

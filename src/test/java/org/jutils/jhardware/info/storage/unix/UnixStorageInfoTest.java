@@ -1,0 +1,84 @@
+/*
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.jutils.jhardware.info.storage.unix;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.jutils.jhardware.TestData;
+import org.jutils.jhardware.info.ParsedData;
+
+class UnixStorageInfoTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void parsesDisksAndPartitions() throws Exception {
+        Path disk = Files.createDirectories(tempDir.resolve("sda"));
+        Files.createDirectories(disk.resolve("device"));
+        Files.createDirectories(disk.resolve("queue"));
+        TestData.write(disk.resolve("device/model"), "Test SSD\n");
+        TestData.write(disk.resolve("device/serial"), "SN123\n");
+        TestData.write(disk.resolve("size"), "100000000\n");
+        TestData.write(disk.resolve("removable"), "0\n");
+        TestData.write(disk.resolve("queue/rotational"), "0\n");
+
+        Path partition = Files.createDirectories(disk.resolve("sda1"));
+        TestData.write(partition.resolve("size"), "50000000\n");
+        TestData.write(partition.resolve("partition"), "1\n");
+
+        Path mounts = tempDir.resolve("mounts");
+        TestData.write(mounts, "/dev/sda1 / ext4 rw 0 0\n");
+
+        ParsedData data = UnixStorageInfo.parseBlockDevices(tempDir, mounts);
+
+        assertEquals("1", data.get("disk_count"));
+        assertEquals("sda", data.get("disk_0_name"));
+        assertEquals("Test SSD", data.get("disk_0_model"));
+        assertEquals("SN123", data.get("disk_0_serial"));
+        assertEquals(String.valueOf(100000000L * 512L), data.get("disk_0_size_bytes"));
+        assertEquals("SSD", data.get("disk_0_type"));
+        assertEquals("false", data.get("disk_0_removable"));
+        assertEquals("1", data.get("disk_0_partition_count"));
+        assertEquals("sda1", data.get("disk_0_partition_0_name"));
+        assertEquals("ext4", data.get("disk_0_partition_0_filesystem"));
+        assertEquals("/", data.get("disk_0_partition_0_mount_point"));
+    }
+
+    @Test
+    void noDisksProducesWarning() throws Exception {
+        Path mounts = tempDir.resolve("mounts");
+        Files.write(mounts, new byte[0]);
+
+        ParsedData data = UnixStorageInfo.parseBlockDevices(tempDir, mounts);
+
+        assertEquals("0", data.get("disk_count"));
+        assertFalse(data.warnings().isEmpty());
+    }
+
+    @Test
+    void missingBlockDirectoryProducesWarning() {
+        ParsedData data = UnixStorageInfo.parseBlockDevices(
+                tempDir.resolve("missing"), tempDir.resolve("mounts"));
+
+        assertTrue(data.warnings().stream()
+                .anyMatch(warning -> warning.contains("not available")));
+    }
+}

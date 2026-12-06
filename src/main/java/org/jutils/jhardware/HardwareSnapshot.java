@@ -19,6 +19,7 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
 import org.jutils.jhardware.model.DisplayInfo;
@@ -28,6 +29,7 @@ import org.jutils.jhardware.model.MotherboardInfo;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.jutils.jhardware.model.OSInfo;
 import org.jutils.jhardware.model.ProcessorInfo;
+import org.jutils.jhardware.model.StorageInfo;
 
 /**
  * Aggregate of all hardware components.
@@ -39,7 +41,7 @@ import org.jutils.jhardware.model.ProcessorInfo;
  */
 public final class HardwareSnapshot implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     private final ProcessorInfo processor;
     private final MemoryInfo memory;
@@ -49,6 +51,8 @@ public final class HardwareSnapshot implements Serializable {
     private final NetworkInfo network;
     private final DisplayInfo displays;
     private final GraphicsCardInfo graphicsCards;
+    private final BatteryInfo battery;
+    private final StorageInfo storage;
 
     /**
      * @param processor     CPU information
@@ -64,6 +68,27 @@ public final class HardwareSnapshot implements Serializable {
             BiosInfo bios, MotherboardInfo motherboard, OSInfo os,
             NetworkInfo network, DisplayInfo displays,
             GraphicsCardInfo graphicsCards) {
+        this(processor, memory, bios, motherboard, os, network, displays,
+                graphicsCards, new BatteryInfo(), new StorageInfo());
+    }
+
+    /**
+     * @param processor     CPU information
+     * @param memory        physical memory information
+     * @param bios          BIOS information
+     * @param motherboard   motherboard information
+     * @param os            operating-system information
+     * @param network       network interfaces
+     * @param displays      display devices
+     * @param graphicsCards graphics cards
+     * @param battery       battery information
+     * @param storage       storage devices
+     */
+    public HardwareSnapshot(ProcessorInfo processor, MemoryInfo memory,
+            BiosInfo bios, MotherboardInfo motherboard, OSInfo os,
+            NetworkInfo network, DisplayInfo displays,
+            GraphicsCardInfo graphicsCards, BatteryInfo battery,
+            StorageInfo storage) {
         this.processor = Objects.requireNonNull(processor, "processor");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.bios = Objects.requireNonNull(bios, "bios");
@@ -72,6 +97,8 @@ public final class HardwareSnapshot implements Serializable {
         this.network = Objects.requireNonNull(network, "network");
         this.displays = Objects.requireNonNull(displays, "displays");
         this.graphicsCards = Objects.requireNonNull(graphicsCards, "graphicsCards");
+        this.battery = Objects.requireNonNull(battery, "battery");
+        this.storage = Objects.requireNonNull(storage, "storage");
     }
 
     public ProcessorInfo getProcessor() {
@@ -106,6 +133,14 @@ public final class HardwareSnapshot implements Serializable {
         return graphicsCards;
     }
 
+    public BatteryInfo getBattery() {
+        return battery;
+    }
+
+    public StorageInfo getStorage() {
+        return storage;
+    }
+
     /**
      * @return an unmodifiable map with every component keyed by its type
      */
@@ -119,6 +154,8 @@ public final class HardwareSnapshot implements Serializable {
         components.put(InfoType.NETWORK, network);
         components.put(InfoType.DISPLAY, displays);
         components.put(InfoType.GRAPHICSCARD, graphicsCards);
+        components.put(InfoType.BATTERY, battery);
+        components.put(InfoType.STORAGE, storage);
         return Collections.unmodifiableMap(components);
     }
 
@@ -144,6 +181,10 @@ public final class HardwareSnapshot implements Serializable {
                 return displays;
             case GRAPHICSCARD:
                 return graphicsCards;
+            case BATTERY:
+                return battery;
+            case STORAGE:
+                return storage;
             default:
                 throw new IllegalArgumentException("Unknown component type: " + type);
         }

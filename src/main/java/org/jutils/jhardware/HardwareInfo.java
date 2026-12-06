@@ -14,6 +14,7 @@
 package org.jutils.jhardware;
 
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
 import org.jutils.jhardware.model.DisplayInfo;
@@ -23,6 +24,7 @@ import org.jutils.jhardware.model.MotherboardInfo;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.jutils.jhardware.model.OSInfo;
 import org.jutils.jhardware.model.ProcessorInfo;
+import org.jutils.jhardware.model.StorageInfo;
 
 /**
  * Entry point for hardware snapshots.
@@ -109,6 +111,20 @@ public class HardwareInfo {
     }
 
     /**
+     * @return battery and power-supply information
+     */
+    public static BatteryInfo getBatteryInfo() {
+        return SERVICE.getBatteryInfo();
+    }
+
+    /**
+     * @return storage devices and partitions
+     */
+    public static StorageInfo getStorageInfo() {
+        return SERVICE.getStorageInfo();
+    }
+
+    /**
      * @param type component type
      * @return the component snapshot
      */
@@ -138,6 +154,8 @@ public class HardwareInfo {
         print(service.getNetworkInfo());
         print(service.getDisplayInfo());
         print(service.getGraphicsCardInfo());
+        print(service.getBatteryInfo());
+        print(service.getStorageInfo());
     }
 
     private static void print(ComponentInfo info) {

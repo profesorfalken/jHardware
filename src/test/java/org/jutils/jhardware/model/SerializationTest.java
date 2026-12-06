@@ -110,6 +110,38 @@ class SerializationTest {
     }
 
     @Test
+    void memoryModulesAndNewModelsRoundTrip() throws Exception {
+        MemoryModule module = new MemoryModule();
+        module.setSlot("DIMM_A1");
+        module.setSizeBytes(8589934592L);
+        module.setSpeedMhz(3200);
+        module.setType("DDR4");
+        MemoryInfo memory = new MemoryInfo();
+        memory.setModules(Arrays.asList(module));
+        BatteryInfo battery = new BatteryInfo();
+        battery.setChargePercent(80);
+        battery.setDesignCapacityWh(50.0);
+        battery.setFullChargeCapacityWh(45.0);
+        DiskInfo disk = new DiskInfo();
+        disk.setModel("SSD");
+        disk.setSizeBytes(1000000000000L);
+        PartitionInfo partition = new PartitionInfo();
+        partition.setName("sda1");
+        disk.setPartitions(Arrays.asList(partition));
+        StorageInfo storage = new StorageInfo();
+        storage.setDisks(Arrays.asList(disk));
+
+        MemoryInfo memoryCopy = roundTrip(memory);
+        BatteryInfo batteryCopy = roundTrip(battery);
+        StorageInfo storageCopy = roundTrip(storage);
+
+        assertEquals("DIMM_A1", memoryCopy.getModules().get(0).getSlot());
+        assertEquals(80, batteryCopy.getChargePercent());
+        assertEquals(90, batteryCopy.getHealthPercent());
+        assertEquals("SSD", storageCopy.getDisks().get(0).getModel());
+    }
+
+    @Test
     void fullInfoAndWarningsAreImmutable() {
         ProcessorInfo info = new ProcessorInfo();
         info.setFullInfo(TestData.map("a", "b"));

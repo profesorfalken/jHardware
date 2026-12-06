@@ -20,6 +20,7 @@ import java.util.function.LongSupplier;
 import java.util.concurrent.ConcurrentMap;
 import org.jutils.jhardware.info.HardwareFactory;
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
 import org.jutils.jhardware.model.DisplayInfo;
@@ -28,6 +29,7 @@ import org.jutils.jhardware.model.MemoryInfo;
 import org.jutils.jhardware.model.MotherboardInfo;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.jutils.jhardware.model.OSInfo;
+import org.jutils.jhardware.model.StorageInfo;
 import org.jutils.jhardware.model.ProcessorInfo;
 import org.jutils.jhardware.util.CommandRunner;
 import org.jutils.jhardware.util.OsFamily;
@@ -144,6 +146,14 @@ public final class HardwareInfoService {
         return (GraphicsCardInfo) getInfo(InfoType.GRAPHICSCARD);
     }
 
+    public BatteryInfo getBatteryInfo() {
+        return (BatteryInfo) getInfo(InfoType.BATTERY);
+    }
+
+    public StorageInfo getStorageInfo() {
+        return (StorageInfo) getInfo(InfoType.STORAGE);
+    }
+
     /**
      * Reads every component and returns the aggregate snapshot.
      *
@@ -156,7 +166,8 @@ public final class HardwareInfoService {
     public HardwareSnapshot getSnapshot() {
         return new HardwareSnapshot(getProcessorInfo(), getMemoryInfo(),
                 getBiosInfo(), getMotherboardInfo(), getOSInfo(),
-                getNetworkInfo(), getDisplayInfo(), getGraphicsCardInfo());
+                getNetworkInfo(), getDisplayInfo(), getGraphicsCardInfo(),
+                getBatteryInfo(), getStorageInfo());
     }
 
     /**

@@ -58,6 +58,8 @@ class HardwareInfoIntegrationTest {
         assertNotNull(service.getGraphicsCardInfo());
         assertNotNull(service.getBiosInfo());
         assertNotNull(service.getMotherboardInfo());
+        assertNotNull(service.getBatteryInfo());
+        assertNotNull(service.getStorageInfo());
     }
 
     @Test
@@ -65,6 +67,8 @@ class HardwareInfoIntegrationTest {
         assertNotNull(HardwareInfo.getMemoryInfo().getTotalMemoryBytes());
         assertTrue(HardwareInfo.getProcessorInfo().getFullInfo().size() > 0);
         assertNotNull(HardwareInfo.getOSInfo());
+        assertNotNull(HardwareInfo.getBatteryInfo());
+        assertNotNull(HardwareInfo.getStorageInfo());
     }
 
     @Test

@@ -15,6 +15,8 @@ package org.jutils.jhardware.info;
 
 import org.jutils.jhardware.UnsupportedOperatingSystemException;
 import org.jutils.jhardware.info.bios.unix.UnixBiosInfo;
+import org.jutils.jhardware.info.battery.unix.UnixBatteryInfo;
+import org.jutils.jhardware.info.battery.windows.WindowsBatteryInfo;
 import org.jutils.jhardware.info.bios.windows.WindowsBiosInfo;
 import org.jutils.jhardware.info.display.unix.UnixDisplayInfo;
 import org.jutils.jhardware.info.display.windows.WindowsDisplayInfo;
@@ -30,6 +32,8 @@ import org.jutils.jhardware.info.os.unix.UnixOSInfo;
 import org.jutils.jhardware.info.os.windows.WindowsOSInfo;
 import org.jutils.jhardware.info.processor.unix.UnixProcessorInfo;
 import org.jutils.jhardware.info.processor.windows.WindowsProcessorInfo;
+import org.jutils.jhardware.info.storage.unix.UnixStorageInfo;
+import org.jutils.jhardware.info.storage.windows.WindowsStorageInfo;
 import org.jutils.jhardware.util.CommandRunner;
 import org.jutils.jhardware.util.OsFamily;
 import org.jutils.jhardware.util.SystemCommandRunner;
@@ -72,7 +76,7 @@ public class HardwareFactory {
                 return linux(type, commandRunner);
             case MACOS:
                 throw new UnsupportedOperatingSystemException(
-                        "macOS is not supported by jHardware 1.0.0; supported systems "
+                        "macOS is not supported by jHardware 1.2.0; supported systems "
                         + "are Linux and Windows");
             case UNKNOWN:
                 throw new UnsupportedOperatingSystemException(
@@ -90,7 +94,7 @@ public class HardwareFactory {
             case MEMORY:
                 return new WindowsMemoryInfo();
             case BIOS:
-                return new WindowsBiosInfo();
+                return new WindowsBiosInfo(runner);
             case MOTHERBOARD:
                 return new WindowsMotherboardInfo();
             case OS:
@@ -101,6 +105,10 @@ public class HardwareFactory {
                 return new WindowsDisplayInfo(runner);
             case GRAPHICSCARD:
                 return new WindowsGraphicsCardInfo(runner);
+            case BATTERY:
+                return new WindowsBatteryInfo();
+            case STORAGE:
+                return new WindowsStorageInfo();
             default:
                 throw new IllegalArgumentException("Unsupported type: " + type);
         }
@@ -124,6 +132,10 @@ public class HardwareFactory {
                 return new UnixDisplayInfo(runner);
             case GRAPHICSCARD:
                 return new UnixGraphicsCardInfo(runner);
+            case BATTERY:
+                return new UnixBatteryInfo();
+            case STORAGE:
+                return new UnixStorageInfo();
             default:
                 throw new IllegalArgumentException("Unsupported type: " + type);
         }
