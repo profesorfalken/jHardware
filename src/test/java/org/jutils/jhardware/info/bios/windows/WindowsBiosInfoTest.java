@@ -29,6 +29,8 @@ class WindowsBiosInfoTest {
         Map<String, String> wmi = TestData.map(
                 "Manufacturer", "Dell Inc.",
                 "SMBIOSBIOSVersion", "1.43.0",
+                "SMBIOSMajorVersion", "3",
+                "SMBIOSMinorVersion", "5",
                 "ReleaseDate", "20250809000000.000000+000");
 
         ParsedData data = WindowsBiosInfo.parseWmi(wmi);
@@ -36,6 +38,7 @@ class WindowsBiosInfoTest {
         assertEquals("Dell Inc.", data.get("Vendor"));
         assertEquals("1.43.0", data.get("Version"));
         assertEquals("2025-08-09", data.get("Release Date"));
+        assertEquals("3.5", data.get("SMBIOSVersion"));
         assertTrue(data.warnings().isEmpty());
     }
 

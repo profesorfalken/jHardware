@@ -122,6 +122,9 @@ public class UnixGraphicsCardInfo extends AbstractGraphicsCardInfo {
                 data.put("manufacturer_" + count, valueAfterColon(line));
             } else if (line.startsWith("description:")) {
                 data.put("chip_type_" + count, valueAfterColon(line));
+            } else if (line.startsWith("bus info:")) {
+                data.put("pci_id_" + count, valueAfterColon(line)
+                        .replaceFirst("^pci@(?:[0-9a-fA-F]{4}:)?", ""));
             }
         }
         if (count >= 0) {
@@ -153,6 +156,7 @@ public class UnixGraphicsCardInfo extends AbstractGraphicsCardInfo {
             if (fields.size() < 3) {
                 continue;
             }
+            data.put("pci_id_" + count, line.trim().split("\\s+")[0]);
             data.put("chip_type_" + count, stripPciId(fields.get(0)));
             data.put("manufacturer_" + count, stripPciId(fields.get(1)));
             data.put("name_" + count, stripPciId(fields.get(2)));
@@ -205,6 +209,15 @@ public class UnixGraphicsCardInfo extends AbstractGraphicsCardInfo {
             data.put("name_" + count, name);
             data.put("manufacturer_" + count, vendor);
             data.put("chip_type_" + count, "PCI display controller");
+            data.put("pci_id_" + count, card.getFileName() + "/" + device.getFileName());
+            String vram = HardwareInfoUtils.readValue(
+                    device.resolve("mem_info_vram_total")).orElse(null);
+            if (vram != null) {
+                data.put("vram_bytes_" + count, vram);
+            }
+            if (driver != null) {
+                data.put("status_" + count, driver);
+            }
             count++;
         }
         if (count == 0) {

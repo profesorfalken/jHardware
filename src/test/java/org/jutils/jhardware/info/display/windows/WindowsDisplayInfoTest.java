@@ -60,6 +60,12 @@ class WindowsDisplayInfoTest {
     }
 
     @Test
+    void decodesMonitorIdArrays() {
+        assertEquals("DEL", WindowsDisplayInfo.decodeIdArray("[68, 69, 76, 0]"));
+        assertEquals("Test", WindowsDisplayInfo.decodeIdArray("84, 101, 115, 116, 0"));
+    }
+
+    @Test
     void emptyDirectXDataProducesNoDisplays() {
         ParsedData data = WindowsDisplayInfo.parseDirectX(Arrays.asList());
         assertEquals(0, data.getInt("numOfDisplays", 0));

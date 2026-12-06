@@ -17,6 +17,7 @@ import java.util.Map;
 import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.BiosInfo;
+import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
  * Base class for BIOS providers.
@@ -62,6 +63,9 @@ public abstract class AbstractBiosInfo implements HardwareInfo {
         info.setDate(safe.get("Release Date"));
         info.setManufacturer(safe.get("Vendor"));
         info.setVersion(safe.get("Version"));
+        info.setSmbiosVersion(safe.get("SMBIOSVersion"));
+        info.setFirmwareType(safe.get("FirmwareType"));
+        info.setSecureBoot(HardwareInfoUtils.parseBoolean(safe.get("SecureBoot")));
         return info;
     }
 

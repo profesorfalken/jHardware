@@ -58,6 +58,7 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
             data.merge(parseWmiDesktopMonitors());
         }
         data.addWarnings(directX.warnings());
+        applyMonitorIds(data);
         applySupportedResolutions(data);
         if (data.getInt("numOfDisplays", 0) == 0) {
             data.warn("No display device was reported by dxdiag or WMI");
@@ -129,6 +130,51 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
         }
         data.put("numOfDisplays", String.valueOf(count));
         return data;
+    }
+
+    private static void applyMonitorIds(ParsedData data) {
+        List<Map<String, String>> monitors = WmiSupport.list("root/wmi", "WmiMonitorID");
+        List<Map<String, String>> params = WmiSupport.list("root/wmi",
+                "WmiMonitorBasicDisplayParams");
+        int count = Math.min(data.getInt("numOfDisplays", 0), monitors.size());
+        for (int i = 0; i < count; i++) {
+            Map<String, String> monitor = monitors.get(i);
+            data.put("manufacturer_" + i, decodeIdArray(monitor.get("ManufacturerName")));
+            data.put("model_" + i, decodeIdArray(monitor.get("UserFriendlyName")));
+            data.put("serial_" + i, decodeIdArray(monitor.get("SerialNumberID")));
+            if (i < params.size()) {
+                Double diagonal = diagonal(params.get(i));
+                if (diagonal != null) {
+                    data.put("diagonal_inches_" + i, String.valueOf(diagonal));
+                }
+            }
+        }
+    }
+
+    static String decodeIdArray(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = raw.trim().replace("[", "").replace("]", "");
+        String[] values = normalized.split("[,\\s]+");
+        StringBuilder text = new StringBuilder();
+        for (String value : values) {
+            int code = HardwareInfoUtils.parseInt(value.trim(), -1);
+            if (code <= 0) {
+                break;
+            }
+            text.append((char) code);
+        }
+        return text.length() == 0 ? null : text.toString().trim();
+    }
+
+    private static Double diagonal(Map<String, String> params) {
+        Double width = HardwareInfoUtils.parseDouble(params.get("MaxHorizontalImageSize"));
+        Double height = HardwareInfoUtils.parseDouble(params.get("MaxVerticalImageSize"));
+        if (width == null || height == null || width <= 0.0 || height <= 0.0) {
+            return null;
+        }
+        return Math.sqrt(width * width + height * height) / 2.54;
     }
 
     private static void applySupportedResolutions(ParsedData data) {

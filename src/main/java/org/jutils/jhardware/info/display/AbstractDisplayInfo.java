@@ -20,6 +20,7 @@ import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.Display;
 import org.jutils.jhardware.model.DisplayInfo;
+import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
  * Base class for display providers.
@@ -71,6 +72,15 @@ public abstract class AbstractDisplayInfo implements HardwareInfo {
             display.setCurrentResolution(safe.get("current_res_" + i));
             display.setRefreshRate(safe.get("current_refresh_rate_" + i));
             display.setSupportedResolutions(splitModes(safe.get("available_res_" + i)));
+            display.setManufacturer(safe.get("manufacturer_" + i));
+            display.setModel(safe.get("model_" + i));
+            display.setSerialNumber(safe.get("serial_" + i));
+            display.setDiagonalInches(HardwareInfoUtils.parseDouble(
+                    safe.get("diagonal_inches_" + i)));
+            display.setConnector(safe.get("connector_" + i));
+            display.setPrimary(HardwareInfoUtils.parseBoolean(
+                    safe.get("primary_" + i)));
+            display.setBrightnessPercent(intOrNull(safe.get("brightness_percent_" + i)));
             displays.add(display);
         }
         info.setDisplayDevices(displays);
@@ -83,6 +93,11 @@ public abstract class AbstractDisplayInfo implements HardwareInfo {
         info.setFullInfo(safe.values());
         info.setWarnings(safe.warnings());
         return info;
+    }
+
+    private static Integer intOrNull(String value) {
+        int parsed = HardwareInfoUtils.parseInt(value, -1);
+        return parsed < 0 ? null : parsed;
     }
 
     private static String[] splitModes(String raw) {

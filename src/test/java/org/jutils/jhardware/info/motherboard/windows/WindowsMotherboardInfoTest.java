@@ -28,13 +28,15 @@ class WindowsMotherboardInfoTest {
         Map<String, String> wmi = TestData.map(
                 "Manufacturer", "Dell Inc.",
                 "Product", "07WDVW",
-                "Version", "A01");
+                "Version", "A01",
+                "SerialNumber", "BOARD123");
 
         ParsedData data = WindowsMotherboardInfo.parseWmi(wmi);
 
         assertEquals("Dell Inc.", data.get("Vendor"));
         assertEquals("07WDVW", data.get("Product Name"));
         assertEquals("A01", data.get("Version"));
+        assertEquals("BOARD123", data.get("SerialNumber"));
         assertTrue(data.warnings().isEmpty());
     }
 

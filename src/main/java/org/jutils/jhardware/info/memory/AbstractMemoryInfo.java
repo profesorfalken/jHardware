@@ -13,10 +13,13 @@
  */
 package org.jutils.jhardware.info.memory;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.MemoryInfo;
+import org.jutils.jhardware.model.MemoryModule;
 import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
@@ -66,6 +69,11 @@ public abstract class AbstractMemoryInfo implements HardwareInfo {
         info.setTotalMemoryBytes(bytes(safe.get("MemTotalBytes")));
         info.setFreeMemoryBytes(bytes(safe.get("MemFreeBytes")));
         info.setAvailableMemoryBytes(bytes(safe.get("MemAvailableBytes")));
+        info.setSwapTotalBytes(bytes(safe.get("SwapTotalBytes")));
+        info.setSwapFreeBytes(bytes(safe.get("SwapFreeBytes")));
+        info.setBuffersBytes(bytes(safe.get("BuffersBytes")));
+        info.setCachedBytes(bytes(safe.get("CachedBytes")));
+        info.setModules(modules(safe));
         return info;
     }
 
@@ -75,6 +83,24 @@ public abstract class AbstractMemoryInfo implements HardwareInfo {
         info.setFullInfo(safe.values());
         info.setWarnings(safe.warnings());
         return info;
+    }
+
+    private static List<MemoryModule> modules(ParsedData data) {
+        int count = data.getInt("module_count", 0);
+        List<MemoryModule> modules = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            MemoryModule module = new MemoryModule();
+            module.setSlot(data.get("module_" + i + "_slot"));
+            module.setSizeBytes(bytes(data.get("module_" + i + "_size_bytes")));
+            int speed = HardwareInfoUtils.parseInt(
+                    data.get("module_" + i + "_speed_mhz"), -1);
+            module.setSpeedMhz(speed < 0 ? null : speed);
+            module.setType(data.get("module_" + i + "_type"));
+            module.setManufacturer(data.get("module_" + i + "_manufacturer"));
+            module.setPartNumber(data.get("module_" + i + "_part_number"));
+            modules.add(module);
+        }
+        return modules;
     }
 
     private static Long bytes(String value) {

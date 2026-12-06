@@ -24,7 +24,7 @@ import org.jutils.jhardware.info.ParsedData;
 
 class UnixProcessorInfoTest {
 
-    private static final String CPUINFO = String.join("\n", "processor\t: 0", "vendor_id\t: GenuineIntel", "cpu family\t: 6", "model\t\t: 142", "model name\t: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz", "stepping\t: 12", "cpu MHz\t\t: 1900.000", "cache size\t: 8192 KB", "physical id\t: 0", "core id\t\t: 0", "cpu cores\t: 2", "", "processor\t: 1", "vendor_id\t: GenuineIntel", "cpu family\t: 6", "model\t\t: 142", "model name\t: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz", "stepping\t: 12", "cpu MHz\t\t: 2000.000", "cache size\t: 8192 KB", "physical id\t: 0", "core id\t\t: 1", "cpu cores\t: 2");
+    private static final String CPUINFO = String.join("\n", "processor\t: 0", "vendor_id\t: GenuineIntel", "cpu family\t: 6", "model\t\t: 142", "model name\t: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz", "stepping\t: 12", "cpu MHz\t\t: 1900.000", "cache size\t: 8192 KB", "flags\t\t: fpu vmx sse", "physical id\t: 0", "core id\t\t: 0", "cpu cores\t: 2", "", "processor\t: 1", "vendor_id\t: GenuineIntel", "cpu family\t: 6", "model\t\t: 142", "model name\t: Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz", "stepping\t: 12", "cpu MHz\t\t: 2000.000", "cache size\t: 8192 KB", "flags\t\t: fpu vmx sse", "physical id\t: 0", "core id\t\t: 1", "cpu cores\t: 2");
 
     @Test
     void parsesFieldsFromTheFirstProcessorBlock() {
@@ -45,7 +45,13 @@ class UnixProcessorInfoTest {
         ParsedData data = UnixProcessorInfo.parseCpuInfo(Arrays.asList(CPUINFO.split("\\R")));
 
         assertEquals("2", data.get("cpu cores"));
+        assertEquals("2", data.get("physical cores"));
         assertEquals("2", data.get("logical processors"));
+        assertEquals("2", data.get("logical cores"));
+        assertEquals("0", data.get("socket"));
+        assertEquals("fpu vmx sse", data.get("features"));
+        assertEquals("true", data.get("virtualization"));
+        assertEquals(String.valueOf(8192L * 1024L), data.get("cache size bytes"));
     }
 
     @Test

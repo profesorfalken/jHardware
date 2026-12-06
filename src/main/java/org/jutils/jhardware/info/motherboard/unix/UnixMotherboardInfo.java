@@ -54,6 +54,10 @@ public final class UnixMotherboardInfo extends AbstractMotherboardInfo {
         read(data, "board_name", "Product Name");
         read(data, "board_vendor", "Vendor");
         read(data, "board_version", "Version");
+        read(data, "board_serial", "SerialNumber");
+        read(data, "board_asset_tag", "AssetTag");
+        read(data, "chassis_type", "ChassisType");
+        read(data, "product_uuid", "SystemUUID");
 
         boolean missing = data.get("Product Name") == null
                 || data.get("Vendor") == null

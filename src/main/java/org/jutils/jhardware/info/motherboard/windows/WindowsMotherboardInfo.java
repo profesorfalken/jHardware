@@ -29,6 +29,18 @@ public final class WindowsMotherboardInfo extends AbstractMotherboardInfo {
     protected ParsedData parseInfoData() {
         Map<String, String> wmi = WmiSupport.object(WMIClass.WIN32_BASEBOARD);
         ParsedData data = parseWmi(wmi);
+        Map<String, String> enclosure = WmiSupport.object(WMIClass.WIN32_SYSTEMENCLOSURE);
+        if (!enclosure.isEmpty()) {
+            putValue(data, "AssetTag", enclosure.get("SMBIOSAssetTag"));
+            putValue(data, "ChassisType", enclosure.get("ChassisTypes"));
+            putValue(data, "SerialNumber", HardwareInfoUtils.firstNonBlank(
+                    data.get("SerialNumber"), enclosure.get("SerialNumber")));
+        }
+        Map<String, String> product = WmiSupport.object(
+                WMIClass.WIN32_COMPUTERSYSTEMPRODUCT);
+        if (!product.isEmpty()) {
+            putValue(data, "SystemUUID", product.get("UUID"));
+        }
         if (data.isEmpty()) {
             data.warn("WMI class Win32_BaseBoard returned no data");
         }
@@ -49,8 +61,15 @@ public final class WindowsMotherboardInfo extends AbstractMotherboardInfo {
                 wmi.get("Product"), wmi.get("Name")));
         data.put("Vendor", wmi.get("Manufacturer"));
         data.put("Version", wmi.get("Version"));
+        putValue(data, "SerialNumber", wmi.get("SerialNumber"));
         return data;
     }
+    private static void putValue(ParsedData data, String key, String value) {
+        if (value != null) {
+            data.put(key, value);
+        }
+    }
+
     @Override
     @Deprecated
     protected java.util.Map<String, String> parseInfo() {

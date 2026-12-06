@@ -67,15 +67,47 @@ public final class WindowsProcessorInfo extends AbstractProcessorInfo {
         data.put("model name", wmi.get("Name"));
         data.put("cpu MHz", wmi.get("MaxClockSpeed"));
         data.put("vendor_id", wmi.get("Manufacturer"));
+        data.put("physical cores", wmi.get("NumberOfCores"));
+        data.put("logical cores", wmi.get("NumberOfLogicalProcessors"));
         data.put("cpu cores", HardwareInfoUtils.firstNonBlank(
                 wmi.get("NumberOfCores"), wmi.get("NumberOfLogicalProcessors")));
+        data.put("socket", wmi.get("SocketDesignation"));
         String cache = HardwareInfoUtils.firstNonBlank(
                 wmi.get("L3CacheSize"), wmi.get("L2CacheSize"));
         if (cache != null) {
             data.put("cache size", cache + " KB");
         }
+        putKilobytes(data, "l2 cache bytes", wmi.get("L2CacheSize"));
+        putKilobytes(data, "l3 cache bytes", wmi.get("L3CacheSize"));
+        java.util.List<String> features = new java.util.ArrayList<>();
+        boolean virtualization = false;
+        if (Boolean.TRUE.equals(HardwareInfoUtils.parseBoolean(
+                wmi.get("VirtualizationFirmwareEnabled")))) {
+            features.add("VirtualizationFirmwareEnabled");
+            virtualization = true;
+        }
+        if (Boolean.TRUE.equals(HardwareInfoUtils.parseBoolean(
+                wmi.get("VMMonitorModeExtensions")))) {
+            features.add("VMMonitorModeExtensions");
+            virtualization = true;
+        }
+        if (Boolean.TRUE.equals(HardwareInfoUtils.parseBoolean(
+                wmi.get("SecondLevelAddressTranslationExtensions")))) {
+            features.add("SecondLevelAddressTranslationExtensions");
+        }
+        if (!features.isEmpty()) {
+            data.put("features", String.join(",", features));
+            data.put("virtualization", String.valueOf(virtualization));
+        }
         return data;
     }
+    private static void putKilobytes(ParsedData data, String key, String value) {
+        long kilobytes = HardwareInfoUtils.parseLong(value, -1L);
+        if (kilobytes >= 0L) {
+            data.put(key, String.valueOf(kilobytes * 1024L));
+        }
+    }
+
     @Override
     @Deprecated
     protected java.util.Map<String, String> parseInfo() {

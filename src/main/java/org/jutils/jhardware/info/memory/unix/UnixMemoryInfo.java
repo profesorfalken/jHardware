@@ -76,6 +76,10 @@ public final class UnixMemoryInfo extends AbstractMemoryInfo {
         putBytes(data, "MemTotal", "MemTotalBytes");
         putBytes(data, "MemFree", "MemFreeBytes");
         putBytes(data, "MemAvailable", "MemAvailableBytes");
+        putBytes(data, "SwapTotal", "SwapTotalBytes");
+        putBytes(data, "SwapFree", "SwapFreeBytes");
+        putBytes(data, "Buffers", "BuffersBytes");
+        putBytes(data, "Cached", "CachedBytes");
 
         if (data.get("MemAvailable") == null) {
             long free = parseBytes(data.get("MemFree"));

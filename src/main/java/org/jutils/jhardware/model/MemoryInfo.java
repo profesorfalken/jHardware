@@ -13,6 +13,10 @@
  */
 package org.jutils.jhardware.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Physical memory information.
  *
@@ -30,6 +34,11 @@ public class MemoryInfo extends AbstractComponentInfo {
     private Long totalMemoryBytes;
     private Long freeMemoryBytes;
     private Long availableMemoryBytes;
+    private Long swapTotalBytes;
+    private Long swapFreeBytes;
+    private Long buffersBytes;
+    private Long cachedBytes;
+    private ArrayList<MemoryModule> modules = new ArrayList<>();
 
     public String getTotalMemory() {
         return totalMemory;
@@ -77,5 +86,50 @@ public class MemoryInfo extends AbstractComponentInfo {
 
     public void setAvailableMemoryBytes(Long availableMemoryBytes) {
         this.availableMemoryBytes = availableMemoryBytes;
+    }
+
+    public Long getSwapTotalBytes() {
+        return swapTotalBytes;
+    }
+
+    public void setSwapTotalBytes(Long swapTotalBytes) {
+        this.swapTotalBytes = swapTotalBytes;
+    }
+
+    public Long getSwapFreeBytes() {
+        return swapFreeBytes;
+    }
+
+    public void setSwapFreeBytes(Long swapFreeBytes) {
+        this.swapFreeBytes = swapFreeBytes;
+    }
+
+    public Long getBuffersBytes() {
+        return buffersBytes;
+    }
+
+    public void setBuffersBytes(Long buffersBytes) {
+        this.buffersBytes = buffersBytes;
+    }
+
+    public Long getCachedBytes() {
+        return cachedBytes;
+    }
+
+    public void setCachedBytes(Long cachedBytes) {
+        this.cachedBytes = cachedBytes;
+    }
+
+    /**
+     * @return physical memory modules; never {@code null}
+     */
+    public List<MemoryModule> getModules() {
+        return Collections.unmodifiableList(new ArrayList<>(
+                modules == null ? Collections.<MemoryModule>emptyList() : modules));
+    }
+
+    public void setModules(List<MemoryModule> modules) {
+        this.modules = modules == null
+                ? new ArrayList<>() : new ArrayList<>(modules);
     }
 }

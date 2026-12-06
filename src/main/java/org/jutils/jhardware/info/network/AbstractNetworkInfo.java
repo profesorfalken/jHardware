@@ -77,6 +77,14 @@ public abstract class AbstractNetworkInfo implements HardwareInfo {
                 nic.setTransmittedPackets(dataMap.get("transmitted_packets_" + i));
                 nic.setReceivedBytes(dataMap.get("received_bytes_" + i));
                 nic.setTransmittedBytes(dataMap.get("transmitted_bytes_" + i));
+                nic.setSpeedMbps(longOrNull(dataMap.get("speed_mbps_" + i)));
+                nic.setMtu(intOrNull(dataMap.get("mtu_" + i)));
+                nic.setState(dataMap.get("state_" + i));
+                nic.setGateway(dataMap.get("gateway_" + i));
+                nic.setRxErrors(longOrNull(dataMap.get("rx_errors_" + i)));
+                nic.setTxErrors(longOrNull(dataMap.get("tx_errors_" + i)));
+                nic.setRxDropped(longOrNull(dataMap.get("rx_dropped_" + i)));
+                nic.setTxDropped(longOrNull(dataMap.get("tx_dropped_" + i)));
                 interfaces.add(nic);
             }
         }
@@ -96,5 +104,15 @@ public abstract class AbstractNetworkInfo implements HardwareInfo {
         info.setFullInfo(NetworkInfoCollector.toMap(result.interfaces()));
         info.setWarnings(result.warnings());
         return info;
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
+    }
+
+    private static Integer intOrNull(String value) {
+        int parsed = HardwareInfoUtils.parseInt(value, -1);
+        return parsed < 0 ? null : parsed;
     }
 }

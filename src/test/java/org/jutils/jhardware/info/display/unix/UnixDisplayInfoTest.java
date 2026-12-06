@@ -42,6 +42,8 @@ class UnixDisplayInfoTest {
 
         assertEquals(2, data.getInt("numOfDisplays", 0));
         assertEquals("eDP-1", data.get("name_0"));
+        assertEquals("eDP-1", data.get("connector_0"));
+        assertEquals("true", data.get("primary_0"));
         assertEquals("1920x1080", data.get("current_res_0"));
         assertEquals("60.00", data.get("current_refresh_rate_0"));
         assertTrue(data.get("available_res_0").contains("1920x1080@60.00"));
@@ -70,6 +72,7 @@ class UnixDisplayInfoTest {
 
         assertEquals(1, data.getInt("numOfDisplays", 0));
         assertEquals("eDP-1", data.get("name_0"));
+        assertEquals("eDP-1", data.get("connector_0"));
         assertEquals("1920x1080", data.get("current_res_0"));
         assertEquals("1920x1080;1680x1050", data.get("available_res_0"));
     }

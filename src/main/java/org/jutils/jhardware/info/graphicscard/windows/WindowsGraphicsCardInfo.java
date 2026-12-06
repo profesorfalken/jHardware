@@ -96,6 +96,8 @@ public class WindowsGraphicsCardInfo extends AbstractGraphicsCardInfo {
             data.put("chip_type_" + count, display.get("ChipType"));
             data.put("dac_type_" + count, display.get("DACType"));
             data.put("device_type_" + count, display.get("DeviceType"));
+            put(data, "driver_version_" + count, display.get("DriverVersion"));
+            put(data, "current_mode_" + count, display.get("CurrentMode"));
             count++;
         }
         data.put("numOfGraphicsCards", String.valueOf(count));
@@ -113,11 +115,27 @@ public class WindowsGraphicsCardInfo extends AbstractGraphicsCardInfo {
             data.put("chip_type_" + count, controller.get("VideoProcessor"));
             data.put("dac_type_" + count, controller.get("AdapterDACType"));
             data.put("device_type_" + count, "VideoController");
+            put(data, "vram_bytes_" + count, controller.get("AdapterRAM"));
+            put(data, "driver_version_" + count, controller.get("DriverVersion"));
+            String driverDate = controller.get("DriverDate");
+            if (driverDate != null) {
+                put(data, "driver_date_" + count,
+                        org.jutils.jhardware.util.WmiDateUtils.toIsoDateTime(driverDate));
+            }
+            put(data, "pci_id_" + count, controller.get("PNPDeviceID"));
+            put(data, "current_mode_" + count, controller.get("VideoModeDescription"));
+            put(data, "status_" + count, controller.get("Status"));
             count++;
         }
         data.put("numOfGraphicsCards", String.valueOf(count));
         return data;
     }
+    private static void put(ParsedData data, String key, String value) {
+        if (value != null) {
+            data.put(key, value);
+        }
+    }
+
     @Override
     @Deprecated
     protected java.util.Map<String, String> parseInfo() {

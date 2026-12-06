@@ -48,6 +48,7 @@ public final class NetworkInfoCollector {
     public static Result collect(Path sysClassNet) {
         List<String> warnings = new ArrayList<>();
         List<NetworkInterfaceInfo> interfaces = new ArrayList<>();
+        Map<String, String> gateways = gateways();
         try {
             Enumeration<NetworkInterface> enumeration = NetworkInterface
                     .getNetworkInterfaces();
@@ -56,7 +57,8 @@ public final class NetworkInfoCollector {
                 return new Result(Arrays.asList(), warnings);
             }
             while (enumeration.hasMoreElements()) {
-                interfaces.add(toInfo(enumeration.nextElement(), sysClassNet));
+                interfaces.add(toInfo(enumeration.nextElement(), sysClassNet,
+                        gateways));
             }
         } catch (SocketException ex) {
             warnings.add("Could not enumerate network interfaces: " + ex.getMessage());
@@ -92,16 +94,36 @@ public final class NetworkInfoCollector {
             put(values, "transmitted_packets_" + index, info.getTransmittedPackets());
             put(values, "received_bytes_" + index, info.getReceivedBytes());
             put(values, "transmitted_bytes_" + index, info.getTransmittedBytes());
+            put(values, "speed_mbps_" + index, info.getSpeedMbps() == null
+                    ? null : String.valueOf(info.getSpeedMbps()));
+            put(values, "mtu_" + index, info.getMtu() == null
+                    ? null : String.valueOf(info.getMtu()));
+            put(values, "state_" + index, info.getState());
+            put(values, "gateway_" + index, info.getGateway());
+            put(values, "rx_errors_" + index, info.getRxErrors() == null
+                    ? null : String.valueOf(info.getRxErrors()));
+            put(values, "tx_errors_" + index, info.getTxErrors() == null
+                    ? null : String.valueOf(info.getTxErrors()));
+            put(values, "rx_dropped_" + index, info.getRxDropped() == null
+                    ? null : String.valueOf(info.getRxDropped()));
+            put(values, "tx_dropped_" + index, info.getTxDropped() == null
+                    ? null : String.valueOf(info.getTxDropped()));
         }
         return values;
     }
 
     private static NetworkInterfaceInfo toInfo(NetworkInterface networkInterface,
-            Path sysClassNet) {
+            Path sysClassNet, Map<String, String> gateways) {
         NetworkInterfaceInfo info = new NetworkInterfaceInfo();
         info.setName(networkInterface.getName());
         info.setType(typeOf(networkInterface, sysClassNet));
         info.setMacAddress(formatMac(networkInterface));
+        info.setGateway(gateways.get(networkInterface.getName()));
+        try {
+            info.setMtu(networkInterface.getMTU());
+        } catch (SocketException ignored) {
+            // Leave MTU unknown.
+        }
         for (InterfaceAddress address : networkInterface.getInterfaceAddresses()) {
             if (address == null || address.getAddress() == null) {
                 continue;
@@ -132,7 +154,14 @@ public final class NetworkInfoCollector {
                 info.setTransmittedPackets(readStat(statistics, "tx_packets"));
                 info.setReceivedBytes(readStat(statistics, "rx_bytes"));
                 info.setTransmittedBytes(readStat(statistics, "tx_bytes"));
+                info.setRxErrors(longOrNull(readStat(statistics, "rx_errors")));
+                info.setTxErrors(longOrNull(readStat(statistics, "tx_errors")));
+                info.setRxDropped(longOrNull(readStat(statistics, "rx_dropped")));
+                info.setTxDropped(longOrNull(readStat(statistics, "tx_dropped")));
             }
+            Path device = sysClassNet.resolve(networkInterface.getName());
+            info.setState(readStat(device, "operstate"));
+            info.setSpeedMbps(longOrNull(readStat(device, "speed")));
         }
         return info;
     }
@@ -179,6 +208,35 @@ public final class NetworkInfoCollector {
         } catch (SocketException ex) {
             return null;
         }
+    }
+
+    private static Map<String, String> gateways() {
+        Map<String, String> gateways = new LinkedHashMap<>();
+        for (String line : HardwareInfoUtils.readLines("/proc/net/route")) {
+            String[] parts = line.trim().split("\\s+");
+            if (parts.length < 4 || !"00000000".equals(parts[1])) {
+                continue;
+            }
+            try {
+                long raw = Long.parseLong(parts[2], 16);
+                byte[] bytes = new byte[] {
+                    (byte) (raw & 0xff),
+                    (byte) ((raw >> 8) & 0xff),
+                    (byte) ((raw >> 16) & 0xff),
+                    (byte) ((raw >> 24) & 0xff)
+                };
+                gateways.put(parts[0], java.net.InetAddress
+                        .getByAddress(bytes).getHostAddress());
+            } catch (NumberFormatException | java.net.UnknownHostException ignored) {
+                // Ignore malformed routes.
+            }
+        }
+        return gateways;
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
     }
 
     private static String readStat(Path statistics, String name) {

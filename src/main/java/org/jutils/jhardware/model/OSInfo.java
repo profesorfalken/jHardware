@@ -30,6 +30,12 @@ public class OSInfo extends AbstractComponentInfo {
     private String lastBootTime;
     private String name;
     private String manufacturer;
+    private String buildNumber;
+    private String architecture;
+    private String installDate;
+    private Long uptimeSeconds;
+    private String hostname;
+    private String locale;
 
     public String getVersion() {
         return version;
@@ -66,24 +72,86 @@ public class OSInfo extends AbstractComponentInfo {
         this.manufacturer = manufacturer;
     }
 
+    public String getBuildNumber() {
+        return buildNumber;
+    }
+
+    public void setBuildNumber(String buildNumber) {
+        this.buildNumber = buildNumber;
+    }
+
+    public String getArchitecture() {
+        return architecture;
+    }
+
+    public void setArchitecture(String architecture) {
+        this.architecture = architecture;
+    }
+
+    /**
+     * @return installation date as an ISO-8601 string, when available
+     */
+    public String getInstallDate() {
+        return installDate;
+    }
+
+    public void setInstallDate(String installDate) {
+        this.installDate = installDate;
+    }
+
+    public Long getUptimeSeconds() {
+        return uptimeSeconds;
+    }
+
+    public void setUptimeSeconds(Long uptimeSeconds) {
+        this.uptimeSeconds = uptimeSeconds;
+    }
+
+    public String getHostname() {
+        return hostname;
+    }
+
+    public void setHostname(String hostname) {
+        this.hostname = hostname;
+    }
+
+    public String getLocale() {
+        return locale;
+    }
+
+    public void setLocale(String locale) {
+        this.locale = locale;
+    }
+
     /**
      * @return the last boot time as an {@link Instant}, or {@code null} when
      *         unavailable/not parseable; values without an offset are
      *         interpreted as UTC
      */
     public Instant getLastBootInstant() {
-        if (lastBootTime == null || lastBootTime.trim().isEmpty()) {
+        return parseInstant(lastBootTime);
+    }
+
+    /**
+     * @return the installation date as an {@link Instant}, or {@code null}
+     */
+    public Instant getInstallInstant() {
+        return parseInstant(installDate);
+    }
+
+    private static Instant parseInstant(String value) {
+        if (value == null || value.trim().isEmpty()) {
             return null;
         }
-        String value = lastBootTime.trim();
+        String normalized = value.trim();
         try {
             // OffsetDateTime, unlike Instant.parse on Java 8/11, accepts
             // offsets such as +01:00 emitted by the Windows CIM formatter.
-            return OffsetDateTime.parse(value).toInstant();
+            return OffsetDateTime.parse(normalized).toInstant();
         } catch (DateTimeParseException ex) {
             try {
                 // CIM values without an offset are treated as UTC.
-                return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC);
+                return LocalDateTime.parse(normalized).toInstant(ZoneOffset.UTC);
             } catch (DateTimeParseException ignored) {
                 return null;
             }

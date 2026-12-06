@@ -17,6 +17,7 @@ import java.util.Map;
 import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.OSInfo;
+import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
  * Base class for operating-system providers.
@@ -63,6 +64,12 @@ public abstract class AbstractOSInfo implements HardwareInfo {
         info.setManufacturer(safe.get("Manufacturer"));
         info.setVersion(safe.get("Version"));
         info.setLastBootTime(safe.get("LastBootTime"));
+        info.setBuildNumber(safe.get("BuildNumber"));
+        info.setArchitecture(safe.get("Architecture"));
+        info.setInstallDate(safe.get("InstallDate"));
+        info.setUptimeSeconds(longOrNull(safe.get("UptimeSeconds")));
+        info.setHostname(safe.get("Hostname"));
+        info.setLocale(safe.get("Locale"));
         return info;
     }
 
@@ -72,5 +79,10 @@ public abstract class AbstractOSInfo implements HardwareInfo {
         info.setFullInfo(safe.values());
         info.setWarnings(safe.warnings());
         return info;
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
     }
 }

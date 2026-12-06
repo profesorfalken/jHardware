@@ -23,6 +23,10 @@ public class MotherboardInfo extends AbstractComponentInfo {
     private String name;
     private String manufacturer;
     private String version;
+    private String serialNumber;
+    private String assetTag;
+    private String chassisType;
+    private String systemUuid;
 
     public String getName() {
         return name;
@@ -46,5 +50,40 @@ public class MotherboardInfo extends AbstractComponentInfo {
 
     public void setVersion(String version) {
         this.version = version;
+    }
+
+    /**
+     * @return board serial number, when exposed by the platform
+     */
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public void setSerialNumber(String serialNumber) {
+        this.serialNumber = serialNumber;
+    }
+
+    public String getAssetTag() {
+        return assetTag;
+    }
+
+    public void setAssetTag(String assetTag) {
+        this.assetTag = assetTag;
+    }
+
+    public String getChassisType() {
+        return chassisType;
+    }
+
+    public void setChassisType(String chassisType) {
+        this.chassisType = chassisType;
+    }
+
+    public String getSystemUuid() {
+        return systemUuid;
+    }
+
+    public void setSystemUuid(String systemUuid) {
+        this.systemUuid = systemUuid;
     }
 }

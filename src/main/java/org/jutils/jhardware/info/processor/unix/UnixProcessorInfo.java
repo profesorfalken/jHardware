@@ -107,13 +107,47 @@ public final class UnixProcessorInfo extends AbstractProcessorInfo {
                 ? HardwareInfoUtils.parseInt(first.get("cpu cores"), blocks.size())
                 : physicalCores.size();
         data.put("cpu cores", String.valueOf(cores));
+        data.put("physical cores", String.valueOf(cores));
         data.put("logical processors", String.valueOf(blocks.size()));
+        data.put("logical cores", String.valueOf(blocks.size()));
+        data.put("socket", first.get("physical id"));
+        String features = HardwareInfoUtils.firstNonBlank(
+                first.get("flags"), first.get("Features"));
+        if (features != null) {
+            data.put("features", features);
+            data.put("virtualization", String.valueOf(
+                    features.contains("vmx") || features.contains("svm")));
+        }
+        Long cacheBytes = cacheBytes(first.get("cache size"));
+        if (cacheBytes != null) {
+            data.put("cache size bytes", String.valueOf(cacheBytes));
+        }
 
         if (data.get("model name") == null) {
             data.warn("The CPU model name was not reported by /proc/cpuinfo");
         }
         return data;
     }
+    private static Long cacheBytes(String value) {
+        if (value == null) {
+            return null;
+        }
+        String normalized = value.trim().toUpperCase(java.util.Locale.ROOT);
+        long multiplier = 1L;
+        if (normalized.endsWith("KB")) {
+            multiplier = 1024L;
+            normalized = normalized.substring(0, normalized.length() - 2).trim();
+        } else if (normalized.endsWith("MB")) {
+            multiplier = 1024L * 1024L;
+            normalized = normalized.substring(0, normalized.length() - 2).trim();
+        }
+        try {
+            return Long.parseLong(normalized) * multiplier;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
     @Override
     @Deprecated
     protected java.util.Map<String, String> parseInfo() {

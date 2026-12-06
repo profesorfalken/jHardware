@@ -23,6 +23,9 @@ public class BiosInfo extends AbstractComponentInfo {
     private String date;
     private String manufacturer;
     private String version;
+    private String smbiosVersion;
+    private String firmwareType;
+    private Boolean secureBoot;
 
     public String getDate() {
         return date;
@@ -46,5 +49,38 @@ public class BiosInfo extends AbstractComponentInfo {
 
     public void setVersion(String version) {
         this.version = version;
+    }
+
+    /**
+     * @return SMBIOS version, for example {@code 3.5}
+     */
+    public String getSmbiosVersion() {
+        return smbiosVersion;
+    }
+
+    public void setSmbiosVersion(String smbiosVersion) {
+        this.smbiosVersion = smbiosVersion;
+    }
+
+    /**
+     * @return {@code UEFI}, {@code BIOS} or {@code null} when unknown
+     */
+    public String getFirmwareType() {
+        return firmwareType;
+    }
+
+    public void setFirmwareType(String firmwareType) {
+        this.firmwareType = firmwareType;
+    }
+
+    /**
+     * @return Secure Boot state, or {@code null} when unknown
+     */
+    public Boolean getSecureBoot() {
+        return secureBoot;
+    }
+
+    public void setSecureBoot(Boolean secureBoot) {
+        this.secureBoot = secureBoot;
     }
 }

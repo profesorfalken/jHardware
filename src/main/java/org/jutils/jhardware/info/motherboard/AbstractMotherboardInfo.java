@@ -62,6 +62,10 @@ public abstract class AbstractMotherboardInfo implements HardwareInfo {
         info.setName(safe.get("Product Name"));
         info.setManufacturer(safe.get("Vendor"));
         info.setVersion(safe.get("Version"));
+        info.setSerialNumber(safe.get("SerialNumber"));
+        info.setAssetTag(safe.get("AssetTag"));
+        info.setChassisType(safe.get("ChassisType"));
+        info.setSystemUuid(safe.get("SystemUUID"));
         return info;
     }
 

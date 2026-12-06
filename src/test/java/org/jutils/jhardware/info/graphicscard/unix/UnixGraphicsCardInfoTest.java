@@ -43,6 +43,7 @@ class UnixGraphicsCardInfoTest {
         assertEquals(2, data.getInt("numOfGraphicsCards", 0));
         assertEquals("WhiskeyLake-U GT2 [UHD Graphics 620]", data.get("name_0"));
         assertEquals("Intel Corporation", data.get("manufacturer_0"));
+        assertEquals("00:02.0", data.get("pci_id_0"));
         assertEquals("VGA compatible controller", data.get("chip_type_0"));
         assertEquals("GM204M [GeForce GTX 970M]", data.get("name_1"));
     }
@@ -53,6 +54,7 @@ class UnixGraphicsCardInfoTest {
 
         assertEquals(2, data.getInt("numOfGraphicsCards", 0));
         assertEquals("Intel Corporation", data.get("manufacturer_0"));
+        assertEquals("00:02.0", data.get("pci_id_0"));
         assertEquals("WhiskeyLake-U GT2 [UHD Graphics 620]", data.get("name_0"));
         assertEquals("NVIDIA Corporation", data.get("manufacturer_1"));
         assertEquals("GM204M [GeForce GTX 970M]", data.get("name_1"));
