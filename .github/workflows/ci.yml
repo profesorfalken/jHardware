@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   test:
@@ -38,6 +39,25 @@ jobs:
           name: surefire-${{ matrix.os }}-jdk${{ matrix.java }}
           path: target/surefire-reports/
           if-no-files-found: ignore
+
+      - name: Report test failure on PR
+        if: failure() && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(target/surefire-reports/*.txt)
+          if [ ${#files[@]} -eq 0 ]; then
+            exit 0
+          fi
+          {
+            echo "### Test failure: ${{ matrix.os }} / JDK ${{ matrix.java }}"
+            echo '```text'
+            cat "${files[@]}"
+            echo '```'
+          } > failure.md
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file failure.md
 
   coverage:
     name: Coverage (Linux, JDK 17)
