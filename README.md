@@ -64,8 +64,9 @@ HardwareInfo.getBatteryInfo();
 HardwareInfo.getStorageInfo();
 ```
 
-By default each call performs a fresh read. No cache is needed for one-shot
-checks.
+By default each call performs a fresh read, except dxdiag-backed display/GPU
+data, which is cached until cache invalidation. No explicit cache is needed for
+one-shot checks.
 
 ## New in 1.2.0
 
@@ -74,8 +75,8 @@ The existing models gained optional fields for inventory and diagnostics:
 - **CPU:** physical/logical cores, socket, L2/L3 cache bytes and feature flags.
   L2/L3 are currently Windows-only. `virtualization` means CPU capability on
   Linux and firmware-enabled virtualization on Windows.
-- **Memory:** swap, buffers and cached memory on both platforms; memory modules
-  are Windows-only in 1.2.0.
+- **Memory:** swap, buffers and cached memory on Linux; Windows exposes total/
+  free/available memory and memory modules. Modules are Windows-only in 1.2.0.
 - **BIOS:** firmware type and Secure Boot on both platforms; SMBIOS version is
   Windows-only.
 - **Motherboard:** serial number, asset tag, chassis type and system UUID when
@@ -84,11 +85,12 @@ The existing models gained optional fields for inventory and diagnostics:
   is Windows-only; architecture/locale formats are platform-specific.
 - **Network:** speed, MTU, state and gateway; errors/dropped packets are Linux-only
   and Windows keeps a warning because the JDK lacks per-interface counters.
-- **Displays:** EDID identity fields, diagonal size, connector and primary flag
-  on both platforms when readable; brightness is reported for internal
-  eDP/LVDS/DSI panels.
-- **Graphics cards:** driver version/date and PCI id; VRAM is reported when the
-  platform source is reliable and may be `null` for large Windows GPUs.
+- **Displays:** EDID identity fields, diagonal size and connector on Linux;
+  brightness for internal eDP/LVDS/DSI panels; Windows monitor identity is filled
+  when it can be matched by name and is null with a warning otherwise.
+- **Graphics cards:** driver version/date are Windows-only; Linux fills the
+  fields available through lspci/sysfs. VRAM is reported only when the source is
+  reliable and is `null` for large Windows GPUs.
 - **Storage:** disks and partitions, plus Linux mount information (including
   LUKS/LVM/btrfs) and Windows logical-volume mapping.
 - **New components:** `BatteryInfo` (charge, capacity, health, cycles,
@@ -176,7 +178,8 @@ They return `null` when the value is missing or cannot be parsed.
 
 - Typed getters return `null` when a value is unavailable; collections are empty,
   never `null`.
-- `getWarnings()` explains non-fatal omissions; some structurally unsupported fields are simply `null` (see the platform notes).
+- `getWarnings()` explains non-fatal omissions; some structurally unsupported
+  fields are simply `null` (see the platform notes).
 - `getFullInfo()` exposes every raw key/value pair for the component.
 - Memory, storage and battery capacities use bytes, Wh or percentages as
   documented by each getter.
@@ -188,9 +191,11 @@ They return `null` when the value is missing or cannot be parsed.
 - Some strings are intentionally platform-specific: OS architecture/locale,
   display model (EDID product code on Linux vs friendly name on Windows), GPU
   status/PCI id and battery status. Compare them with care.
-- On Windows, monitor identity is matched by WMI instance when available and
-  falls back to index with a warning when the lists do not align.
-- Serial numbers, UUIDs and asset tags are hardware identifiers; treat them as
+- On Windows, monitor identity is matched by friendly name/instance when
+  possible; unmatched entries are left `null` with a warning rather than being
+  assigned by position.
+- Serial numbers, UUIDs, asset tags, hostnames, MAC/IP addresses, monitor/disk
+  serials and raw WMI/DMI payloads are hardware identifiers; treat them as
   sensitive data.
 
 Missing optional tools or permissions produce empty values and warnings instead
@@ -247,9 +252,9 @@ The public and protected API is binary and source compatible with 1.1.0.
 the 1.0/1.1 constructors keep working. Compatibility with 0.8.6 is inherited
 from 1.x but is not re-verified in this release.
 
-The serialized form is not compatible with 0.8.6 or 1.1: fields were added to
-the models and to `HardwareSnapshot`. Do not deserialize old snapshots into
-1.2.0.
+`HardwareSnapshot`'s serialized form is not compatible with 1.1 (its UID changed
+to 2). Component models keep UID 1; old payloads may load with the new fields
+`null`. Do not rely on cross-version snapshot serialization.
 
 Behavioral differences from 0.8.6 are intentional:
 

@@ -36,7 +36,7 @@ is additive and source/binary compatible with 1.1.0.
 - `InfoType.BATTERY` and `InfoType.STORAGE`, plus factory, service, facade and
   snapshot support for the new components.
 - Tests for the new models, parsers, EDID, battery, storage and serialization;
-  the suite now contains 166 tests.
+  the suite now contains 172 tests.
 
 ### Changed
 
@@ -53,23 +53,29 @@ is additive and source/binary compatible with 1.1.0.
 
 ### Fixed
 
-- Windows disk type now uses physical media/bus data, distinguishes SSD, HDD,
-  NVMe, optical and removable devices, and normalizes the documented type.
-- Linux storage resolves LUKS/LVM/md/btrfs mounts through mountinfo and sysfs
-  slaves instead of matching only partition basenames.
+- Windows disk type uses physical media/bus data when present and safely falls
+  back to HDD for fixed media; missing MediaType no longer throws; USB/optical
+  devices are classified and removable state is normalized.
+- Linux storage resolves LUKS/LVM/md/btrfs mounts through mountinfo and
+  recursive sysfs slaves, including mapper names and escaped mount points.
 - Linux display enrichment no longer hides EDID, diagonal or brightness when
   xrandr is present, and no longer overwrites the connector name with the EDID
   monitor name.
 - Battery presence is `null` when it cannot be determined; zero capacities are
   treated as unknown; Linux falls back to `current_now`; Windows maps
-  `EstimatedRunTime`.
-- Windows VRAM no longer exposes the uint32 `AdapterRAM` sentinel; WMI fields are
-  merged when dxdiag is available.
-- Cache invalidation generation prevents stale entries; dxdiag failures are not
-  cached permanently and `invalidateAll()` clears the dxdiag cache.
+  `EstimatedRunTime`. Time remaining is only reported while discharging and
+  health is clamped to 0–100.
+- Windows VRAM no longer exposes uint32 `AdapterRAM` sentinels near 4 GiB; WMI
+  fields are merged when dxdiag is available.
+- Cache invalidation uses per-component generations, so invalidating DISPLAY
+  does not force CPU/memory reloads; dxdiag failures are not cached permanently
+  and invalidation clears the dxdiag cache.
+- Windows monitor identity is only assigned when it can be matched by name;
+  otherwise it is left null with a warning instead of being assigned by index.
 - Virtual network prefixes (`veth`, `tun`, `tap`, `docker`, `br-`) are classified
-  as `virtual`; Windows SMBIOS memory types are mapped correctly; chassis types
-  are decoded.
+  as `virtual`; Windows SMBIOS memory types are mapped correctly; Linux and
+  Windows chassis types are decoded; RAM speed falls back when configured clock
+  is zero.
 
 ## [1.1.0] - 2026-12-02
 
