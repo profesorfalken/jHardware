@@ -16,6 +16,7 @@ package org.jutils.jhardware;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -32,6 +33,19 @@ import org.jutils.jhardware.util.FakeCommandRunner;
 import org.jutils.jhardware.util.OsFamily;
 
 class HardwareInfoServiceCacheTest {
+
+    @Test
+    void invalidatingOneTypeKeepsOtherCachedEntries() {
+        HardwareInfoService service = new HardwareInfoService(OsFamily.LINUX,
+                FakeCommandRunner.failure("unused"),
+                CachePolicy.ttl(Duration.ofSeconds(30)));
+
+        Object first = service.getMemoryInfo();
+        service.invalidate(InfoType.DISPLAY);
+        Object second = service.getMemoryInfo();
+
+        assertSame(first, second);
+    }
 
     @Test
     void nullTypeUsesIllegalArgumentException() {

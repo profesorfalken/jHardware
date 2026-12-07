@@ -154,7 +154,7 @@ public class WindowsGraphicsCardInfo extends AbstractGraphicsCardInfo {
     private static void copyController(ParsedData data, int index,
             Map<String, String> controller) {
         Long vram = longOrNull(controller.get("AdapterRAM"));
-        if (vram != null && vram > 0L && vram < 4294967295L) {
+        if (vram != null && vram > 0L && vram < 4293918720L) {
             data.put("vram_bytes_" + index, String.valueOf(vram));
         }
         put(data, "driver_version_" + index, controller.get("DriverVersion"));

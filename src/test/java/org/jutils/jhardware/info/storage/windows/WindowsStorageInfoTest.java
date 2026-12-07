@@ -14,6 +14,7 @@
 package org.jutils.jhardware.info.storage.windows;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,46 @@ class WindowsStorageInfoTest {
         assertEquals("NTFS", data.get("disk_0_partition_0_filesystem"));
         assertEquals("C:", data.get("disk_0_partition_0_mount_point"));
         assertEquals("100000000000", data.get("disk_0_partition_0_free_bytes"));
+    }
+
+    @Test
+    void fallsBackToHddForFixedMediaWithoutPhysicalDisk() {
+        ParsedData data = WindowsStorageInfo.parseWmi(
+                Arrays.asList(TestData.map(
+                        "Index", "0",
+                        "Model", "WDC WD10EZEX",
+                        "MediaType", "Fixed hard disk media",
+                        "InterfaceType", "SCSI")),
+                Arrays.asList());
+
+        assertEquals("HDD", data.get("disk_0_type"));
+        assertEquals("false", data.get("disk_0_removable"));
+    }
+
+    @Test
+    void handlesMissingMediaTypeAndUsbPhysicalDisks() {
+        ParsedData missing = WindowsStorageInfo.parseWmi(
+                Arrays.asList(TestData.map(
+                        "Index", "0",
+                        "Model", "Virtual Disk",
+                        "InterfaceType", "SCSI")),
+                Arrays.asList());
+        assertEquals("Unknown", missing.get("disk_0_type"));
+        assertNull(missing.get("disk_0_removable"));
+
+        ParsedData usb = WindowsStorageInfo.parseWmi(
+                Arrays.asList(TestData.map(
+                        "Index", "0",
+                        "Model", "USB Stick",
+                        "MediaType", "Fixed hard disk media",
+                        "InterfaceType", "SCSI")),
+                Arrays.asList(),
+                Arrays.asList(TestData.map(
+                        "DeviceId", "0",
+                        "MediaType", "3",
+                        "BusType", "7")));
+        assertEquals("Removable", usb.get("disk_0_type"));
+        assertEquals("true", usb.get("disk_0_removable"));
     }
 
     @Test

@@ -55,7 +55,7 @@ public final class WindowsBiosInfo extends AbstractBiosInfo {
 
     private void firmware(ParsedData data) {
         CommandResult type = runner.run("powershell", "-NoProfile", "-Command",
-                "(Get-FirmwareType).ToString()");
+                "(Get-ComputerInfo -Property BiosFirmwareType).BiosFirmwareType");
         if (type.isSuccess()) {
             String value = type.stdout().trim();
             if (!value.isEmpty()) {

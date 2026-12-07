@@ -112,7 +112,7 @@ public class BatteryInfo extends AbstractComponentInfo {
      */
     public Integer getHealthPercent() {
         if (healthPercent != null) {
-            return healthPercent;
+            return Math.max(0, Math.min(100, healthPercent));
         }
         if (designCapacityWh != null && fullChargeCapacityWh != null
                 && designCapacityWh > 0.0) {

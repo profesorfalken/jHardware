@@ -93,7 +93,7 @@ public final class UnixMotherboardInfo extends AbstractMotherboardInfo {
     }
 
     private static String chassisType(String code) {
-        int value = HardwareInfoUtils.parseInt(code, -1);
+        int value = HardwareInfoUtils.parseInt(code, -1) & 0x7f;
         switch (value) {
             case 3:
                 return "Desktop";
@@ -119,6 +119,16 @@ public final class UnixMotherboardInfo extends AbstractMotherboardInfo {
                 return "All in One";
             case 23:
                 return "Rack Mount";
+            case 30:
+                return "Tablet";
+            case 31:
+                return "Convertible";
+            case 32:
+                return "Detachable";
+            case 35:
+                return "Mini PC";
+            case 36:
+                return "Stick PC";
             default:
                 return code;
         }

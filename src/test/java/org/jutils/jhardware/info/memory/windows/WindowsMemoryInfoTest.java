@@ -85,6 +85,19 @@ class WindowsMemoryInfoTest {
     }
 
     @Test
+    void fallsBackToSpeedWhenConfiguredClockIsZero() {
+        ParsedData data = WindowsMemoryInfo.parseWmi(
+                TestData.map(), TestData.map(),
+                TestData.map("TotalPhysicalMemory", "1024"),
+                Arrays.asList(TestData.map(
+                        "ConfiguredClockSpeed", "0",
+                        "Speed", "2400",
+                        "Capacity", "1024")));
+
+        assertEquals("2400", data.get("module_0_speed_mhz"));
+    }
+
+    @Test
     void fallsBackToTotalVisibleMemorySize() {
         ParsedData data = WindowsMemoryInfo.parseWmi(
                 TestData.map("TotalVisibleMemorySize", "33554432"),

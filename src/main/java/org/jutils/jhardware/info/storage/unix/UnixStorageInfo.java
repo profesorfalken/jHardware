@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jutils.jhardware.info.ParsedData;
@@ -241,17 +243,22 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                     continue;
                 }
                 String majorMinor = fields[2];
-                String mountPoint = fields[4];
+                String mountPoint = unescape(fields[4]);
                 String filesystem = after[0];
-                String source = after[1];
+                String source = after[1].split("\\[", 2)[0];
                 Mount mount = new Mount(mountPoint, filesystem);
                 addMount(mounts, source, mount);
+                String mapper = mapperDevice(blockRoot, source);
+                if (mapper != null) {
+                    addMount(mounts, mapper, mount);
+                    addSlavesRecursive(mounts, blockRoot, mapper, mount,
+                            new HashSet<String>());
+                }
                 String resolved = resolvedDeviceName(sysDevBlock, majorMinor);
                 if (resolved != null) {
                     addMount(mounts, resolved, mount);
-                    for (String slave : slaves(blockRoot, resolved)) {
-                        addMount(mounts, slave, mount);
-                    }
+                    addSlavesRecursive(mounts, blockRoot, resolved, mount,
+                            new HashSet<String>());
                 }
             } else {
                 String[] fields = trimmed.split("\\s+");
@@ -285,21 +292,55 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
         }
     }
 
-    private static List<String> slaves(Path blockRoot, String device) {
-        List<String> slaves = new ArrayList<>();
-        if (blockRoot == null || device == null) {
-            return slaves;
+    private static String mapperDevice(Path blockRoot, String source) {
+        if (blockRoot == null || source == null
+                || !source.startsWith("/dev/mapper/")) {
+            return null;
+        }
+        String name = source.substring("/dev/mapper/".length());
+        try (Stream<Path> paths = Files.list(blockRoot)) {
+            for (Path path : paths.filter(Files::isDirectory)
+                    .filter(p -> HardwareInfoUtils.fileName(p).startsWith("dm-"))
+                    .collect(Collectors.toList())) {
+                String mapped = read(path.resolve("dm/name"));
+                if (name.equals(mapped)) {
+                    return HardwareInfoUtils.fileName(path);
+                }
+            }
+        } catch (IOException | SecurityException ex) {
+            return null;
+        }
+        return null;
+    }
+
+    private static void addSlavesRecursive(Map<String, List<Mount>> mounts,
+            Path blockRoot, String device, Mount mount, Set<String> visited) {
+        if (blockRoot == null || device == null || !visited.add(device)) {
+            return;
         }
         Path directory = blockRoot.resolve(device).resolve("slaves");
         if (!Files.isDirectory(directory)) {
-            return slaves;
+            return;
         }
         try (Stream<Path> paths = Files.list(directory)) {
-            paths.map(HardwareInfoUtils::fileName).forEach(slaves::add);
+            for (String slave : paths.map(HardwareInfoUtils::fileName)
+                    .collect(Collectors.toList())) {
+                addMount(mounts, slave, mount);
+                addSlavesRecursive(mounts, blockRoot, slave, mount, visited);
+            }
         } catch (IOException | SecurityException ex) {
             // No slaves available.
         }
-        return slaves;
+    }
+
+    private static String unescape(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replace("\\040", " ")
+                .replace("\\011", "\t")
+                .replace("\\012", "\n")
+                .replace("\\134", "\\");
     }
 
     private static Mount chooseMount(List<Mount> candidates) {

@@ -108,9 +108,12 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
                     Math.round(100.0 * fullWh / designWh)));
         }
 
-        Long timeRemaining = longOrNull(read(battery, "time_to_empty_now"));
-        if (timeRemaining == null) {
-            timeRemaining = timeRemaining(battery, power, voltage);
+        Long timeRemaining = null;
+        if ("Discharging".equalsIgnoreCase(data.get("status"))) {
+            timeRemaining = longOrNull(read(battery, "time_to_empty_now"));
+            if (timeRemaining == null) {
+                timeRemaining = timeRemaining(battery, power);
+            }
         }
         if (timeRemaining != null && timeRemaining > 0L) {
             data.put("time_remaining_seconds", String.valueOf(timeRemaining));
@@ -127,10 +130,11 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
 
     private static Double microToUnit(String raw, double divisor) {
         Long value = longOrNull(raw);
-        return value == null || value <= 0L ? null : value / divisor;
+        return value == null || value == 0L
+                ? null : Math.abs(value) / divisor;
     }
 
-    private static Long timeRemaining(Path battery, Double power, Double voltage) {
+    private static Long timeRemaining(Path battery, Double power) {
         Long energyNow = longOrNull(read(battery, "energy_now"));
         if (energyNow != null && energyNow > 0L && power != null && power > 0.0) {
             return Math.round(energyNow / 1000000.0 / power * 3600.0);

@@ -56,7 +56,7 @@ class WindowsGraphicsCardInfoTest {
         ParsedData data = WindowsGraphicsCardInfo.parseWmiVideoControllers(
                 Arrays.asList(TestData.map(
                         "Name", "Test GPU",
-                        "AdapterRAM", "4294967295",
+                        "AdapterRAM", "4293918720",
                         "DriverVersion", "31.0.15.3623",
                         "DriverDate", "20250101000000.000000+000",
                         "PNPDeviceID", "PCI\\VEN_8086&DEV_3EA0",

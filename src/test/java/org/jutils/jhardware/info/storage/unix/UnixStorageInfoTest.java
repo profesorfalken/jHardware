@@ -126,6 +126,34 @@ class UnixStorageInfoTest {
     }
 
     @Test
+    void resolvesChainedLvmOverLuks() throws Exception {
+        Path block = tempDir.resolve("block");
+        Path disk = Files.createDirectories(block.resolve("nvme0n1"));
+        Files.createDirectories(disk.resolve("device"));
+        Files.createDirectories(disk.resolve("queue"));
+        TestData.write(disk.resolve("size"), "100000000\n");
+        TestData.write(disk.resolve("queue/rotational"), "0\n");
+        Path partition = Files.createDirectories(disk.resolve("nvme0n1p3"));
+        TestData.write(partition.resolve("size"), "50000000\n");
+        TestData.write(partition.resolve("partition"), "3\n");
+        Path luks = Files.createDirectories(block.resolve("dm-0"));
+        Files.createDirectories(luks.resolve("slaves/nvme0n1p3"));
+        Path lvm = Files.createDirectories(block.resolve("dm-1"));
+        Files.createDirectories(lvm.resolve("slaves/dm-0"));
+        Files.createDirectories(lvm.resolve("dm"));
+        TestData.write(lvm.resolve("dm/name"), "vg-root\n");
+        Path mountInfo = tempDir.resolve("mountinfo");
+        TestData.write(mountInfo,
+                "36 35 0:29 / / btrfs rw - btrfs /dev/mapper/vg-root rw\n");
+
+        ParsedData data = UnixStorageInfo.parseBlockDevices(block, mountInfo,
+                tempDir.resolve("missing-sys-dev"));
+
+        assertEquals("/", data.get("disk_0_partition_0_mount_point"));
+        assertEquals("btrfs", data.get("disk_0_partition_0_filesystem"));
+    }
+
+    @Test
     void missingBlockDirectoryProducesWarning() {
         ParsedData data = UnixStorageInfo.parseBlockDevices(
                 tempDir.resolve("missing"), tempDir.resolve("mounts"));

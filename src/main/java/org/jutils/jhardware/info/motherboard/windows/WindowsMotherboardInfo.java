@@ -32,7 +32,9 @@ public final class WindowsMotherboardInfo extends AbstractMotherboardInfo {
         Map<String, String> enclosure = WmiSupport.object(WMIClass.WIN32_SYSTEMENCLOSURE);
         if (!enclosure.isEmpty()) {
             putValue(data, "AssetTag", enclosure.get("SMBIOSAssetTag"));
-            putValue(data, "ChassisType", enclosure.get("ChassisTypes"));
+            String chassisCode = firstInteger(enclosure.get("ChassisTypes"));
+            putValue(data, "ChassisTypeCode", chassisCode);
+            putValue(data, "ChassisType", chassisType(chassisCode));
             putValue(data, "SerialNumber", HardwareInfoUtils.firstNonBlank(
                     data.get("SerialNumber"), enclosure.get("SerialNumber")));
         }
@@ -64,6 +66,61 @@ public final class WindowsMotherboardInfo extends AbstractMotherboardInfo {
         putValue(data, "SerialNumber", wmi.get("SerialNumber"));
         return data;
     }
+    private static String firstInteger(String value) {
+        if (value == null) {
+            return null;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("\\d+").matcher(value);
+        return matcher.find() ? matcher.group() : null;
+    }
+
+    private static String chassisType(String code) {
+        int value = HardwareInfoUtils.parseInt(code, -1) & 0x7f;
+        switch (value) {
+            case 1:
+                return "Other";
+            case 2:
+                return "Unknown";
+            case 3:
+                return "Desktop";
+            case 4:
+                return "Low Profile Desktop";
+            case 5:
+                return "Pizza Box";
+            case 6:
+                return "Mini Tower";
+            case 7:
+                return "Tower";
+            case 8:
+                return "Portable";
+            case 9:
+                return "Laptop";
+            case 10:
+                return "Notebook";
+            case 11:
+                return "Hand Held";
+            case 12:
+                return "Docking Station";
+            case 13:
+                return "All in One";
+            case 23:
+                return "Rack Mount";
+            case 30:
+                return "Tablet";
+            case 31:
+                return "Convertible";
+            case 32:
+                return "Detachable";
+            case 35:
+                return "Mini PC";
+            case 36:
+                return "Stick PC";
+            default:
+                return code;
+        }
+    }
+
     private static void putValue(ParsedData data, String key, String value) {
         if (value != null) {
             data.put(key, value);

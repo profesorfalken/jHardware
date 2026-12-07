@@ -137,9 +137,12 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
         List<Map<String, String>> params = WmiSupport.list("root/wmi",
                 "WmiMonitorBasicDisplayParams");
         int displays = data.getInt("numOfDisplays", 0);
+        if (displays == 0) {
+            return;
+        }
         if (monitors.size() != displays) {
-            data.warn("Monitor identity is associated by index; WMI returned "
-                    + monitors.size() + " monitors for " + displays + " displays");
+            data.warn("WMI returned " + monitors.size() + " monitor identities for "
+                    + displays + " displays; unmatched identities are left null");
         }
         Map<String, Map<String, String>> paramsByInstance = new java.util.LinkedHashMap<>();
         for (Map<String, String> param : params) {
@@ -147,16 +150,18 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
                 paramsByInstance.put(param.get("InstanceName"), param);
             }
         }
-        int count = Math.min(displays, monitors.size());
-        for (int i = 0; i < count; i++) {
-            Map<String, String> monitor = monitors.get(i);
+        int unmatched = 0;
+        for (int i = 0; i < displays; i++) {
+            Map<String, String> monitor = matchMonitor(data.get("name_" + i), monitors,
+                    displays == 1 && monitors.size() == 1);
+            if (monitor == null) {
+                unmatched++;
+                continue;
+            }
             data.put("manufacturer_" + i, decodeIdArray(monitor.get("ManufacturerName")));
             data.put("model_" + i, decodeIdArray(monitor.get("UserFriendlyName")));
             data.put("serial_" + i, decodeIdArray(monitor.get("SerialNumberID")));
             Map<String, String> param = paramsByInstance.get(monitor.get("InstanceName"));
-            if (param == null && i < params.size()) {
-                param = params.get(i);
-            }
             if (param != null) {
                 Double diagonal = diagonal(param);
                 if (diagonal != null) {
@@ -164,6 +169,23 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
                 }
             }
         }
+        if (unmatched > 0) {
+            data.warn(unmatched + " monitor identity entries could not be matched "
+                    + "unambiguously and were left null");
+        }
+    }
+
+    private static Map<String, String> matchMonitor(String displayName,
+            List<Map<String, String>> monitors, boolean singleMatch) {
+        if (displayName != null) {
+            for (Map<String, String> monitor : monitors) {
+                String name = decodeIdArray(monitor.get("UserFriendlyName"));
+                if (name != null && name.equalsIgnoreCase(displayName.trim())) {
+                    return monitor;
+                }
+            }
+        }
+        return singleMatch ? monitors.get(0) : null;
     }
 
     static String decodeIdArray(String raw) {

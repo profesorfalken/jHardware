@@ -93,8 +93,8 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
                 putValue(data, prefix + "slot", HardwareInfoUtils.firstNonBlank(
                         module.get("DeviceLocator"), module.get("BankLabel")));
                 putValue(data, prefix + "size_bytes", module.get("Capacity"));
-                putValue(data, prefix + "speed_mhz", HardwareInfoUtils.firstNonBlank(
-                        module.get("ConfiguredClockSpeed"), module.get("Speed")));
+                putValue(data, prefix + "speed_mhz",
+                        speed(module.get("ConfiguredClockSpeed"), module.get("Speed")));
                 putValue(data, prefix + "type", memoryType(
                         module.get("SMBIOSMemoryType"), module.get("MemoryType")));
                 putValue(data, prefix + "manufacturer", module.get("Manufacturer"));
@@ -106,6 +106,15 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
             data.warn("Total physical memory could not be determined");
         }
         return data;
+    }
+
+    private static String speed(String configured, String speed) {
+        int configuredValue = HardwareInfoUtils.parseInt(configured, -1);
+        if (configuredValue > 0) {
+            return String.valueOf(configuredValue);
+        }
+        int speedValue = HardwareInfoUtils.parseInt(speed, -1);
+        return speedValue > 0 ? String.valueOf(speedValue) : null;
     }
 
     private static String memoryType(String smbiosCode, String cimCode) {

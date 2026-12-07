@@ -58,7 +58,8 @@ public final class HardwareInfoService {
             = new ConcurrentHashMap<>();
     private final ConcurrentMap<InfoType, Object> loadLocks
             = new ConcurrentHashMap<>();
-    private final AtomicLong generation = new AtomicLong();
+    private final ConcurrentMap<InfoType, AtomicLong> generations
+            = new ConcurrentHashMap<>();
 
     /**
      * Creates a service for the current machine without caching.
@@ -185,7 +186,7 @@ public final class HardwareInfoService {
         }
 
         CacheEntry entry = cache.get(type);
-        if (entry != null && entry.generation == generation.get()
+        if (entry != null && entry.generation == generation(type)
                 && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
             return entry.value;
         }
@@ -193,13 +194,13 @@ public final class HardwareInfoService {
         Object lock = loadLocks.computeIfAbsent(type, key -> new Object());
         synchronized (lock) {
             entry = cache.get(type);
-            if (entry != null && entry.generation == generation.get()
+            if (entry != null && entry.generation == generation(type)
                     && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
                 return entry.value;
             }
-            long generationBeforeLoad = generation.get();
+            long generationBeforeLoad = generation(type);
             ComponentInfo value = load(type);
-            if (generation.get() == generationBeforeLoad) {
+            if (generation(type) == generationBeforeLoad) {
                 cache.put(type, new CacheEntry(value, nanoTime.getAsLong(),
                         generationBeforeLoad));
             }
@@ -214,7 +215,8 @@ public final class HardwareInfoService {
      */
     public void invalidate(InfoType type) {
         Objects.requireNonNull(type, "type");
-        generation.incrementAndGet();
+        generation(type);
+        generations.get(type).incrementAndGet();
         cache.remove(type);
         if (type == InfoType.DISPLAY || type == InfoType.GRAPHICSCARD) {
             org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
@@ -225,9 +227,16 @@ public final class HardwareInfoService {
      * Removes every cached component.
      */
     public void invalidateAll() {
-        generation.incrementAndGet();
+        for (InfoType type : InfoType.values()) {
+            generation(type);
+            generations.get(type).incrementAndGet();
+        }
         cache.clear();
         org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
+    }
+
+    private long generation(InfoType type) {
+        return generations.computeIfAbsent(type, key -> new AtomicLong()).get();
     }
 
     private ComponentInfo load(InfoType type) {

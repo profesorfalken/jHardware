@@ -36,12 +36,15 @@ public final class WindowsBatteryInfo extends AbstractBatteryInfo {
         if (battery.isEmpty()) {
             Map<String, String> computer = WmiSupport.object(
                     WMIClass.WIN32_COMPUTERSYSTEM);
-            if ("2".equals(computer.get("PCSystemType"))) {
+            String systemType = computer.get("PCSystemType");
+            if ("2".equals(systemType)) {
                 data.warn("Win32_Battery returned no data on a mobile system; "
                         + "the battery state is unknown");
-            } else {
+            } else if ("1".equals(systemType) || "3".equals(systemType)) {
                 data.put("present", "false");
                 data.warn("No battery was reported by WMI");
+            } else {
+                data.warn("The battery state could not be determined from WMI");
             }
         }
         return data;

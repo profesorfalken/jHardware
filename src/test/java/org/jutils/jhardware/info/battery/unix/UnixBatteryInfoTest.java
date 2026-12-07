@@ -34,7 +34,7 @@ class UnixBatteryInfoTest {
     @Test
     void parsesBatteryFromSysfs() throws Exception {
         Path battery = Files.createDirectories(tempDir.resolve("BAT0"));
-        TestData.write(battery.resolve("status"), "Charging\n");
+        TestData.write(battery.resolve("status"), "Discharging\n");
         TestData.write(battery.resolve("capacity"), "75\n");
         TestData.write(battery.resolve("cycle_count"), "120\n");
         TestData.write(battery.resolve("voltage_now"), "12000000\n");
@@ -46,7 +46,7 @@ class UnixBatteryInfoTest {
         ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
 
         assertEquals("true", data.get("present"));
-        assertEquals("Charging", data.get("status"));
+        assertEquals("Discharging", data.get("status"));
         assertEquals("75", data.get("charge_percent"));
         assertEquals("120", data.get("cycle_count"));
         assertEquals("12.0", data.get("voltage_volts"));
@@ -87,6 +87,19 @@ class UnixBatteryInfoTest {
         assertEquals(50.0, info.getDesignCapacityWh());
         assertEquals(45.0, info.getFullChargeCapacityWh());
         assertEquals(90, info.getHealthPercent());
+    }
+
+    @Test
+    void doesNotReportTimeRemainingWhileCharging() throws Exception {
+        Path battery = Files.createDirectories(tempDir.resolve("BAT0"));
+        TestData.write(battery.resolve("status"), "Charging\n");
+        TestData.write(battery.resolve("capacity"), "50\n");
+        TestData.write(battery.resolve("energy_now"), "10000000\n");
+        TestData.write(battery.resolve("power_now"), "5000000\n");
+
+        ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
+
+        assertNull(data.get("time_remaining_seconds"));
     }
 
     @Test

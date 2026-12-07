@@ -100,7 +100,7 @@ public final class WindowsStorageInfo extends AbstractStorageInfo {
             data.put(prefix + "interface_type", interfaceType(
                     drive.get("InterfaceType"), physicalDisk));
             Boolean removable = removable(drive.get("MediaType"),
-                    drive.get("InterfaceType"), type);
+                    drive.get("InterfaceType"), type, physicalDisk);
             if (removable != null) {
                 data.put(prefix + "removable", String.valueOf(removable));
             }
@@ -201,6 +201,9 @@ public final class WindowsStorageInfo extends AbstractStorageInfo {
         if (physical != null) {
             String busType = physical.get("BusType");
             String media = physical.get("MediaType");
+            if ("7".equals(busType)) {
+                return "Removable";
+            }
             if ("17".equals(busType)) {
                 return "NVMe";
             }
@@ -222,16 +225,17 @@ public final class WindowsStorageInfo extends AbstractStorageInfo {
         if (text.contains("SSD")) {
             return "SSD";
         }
-        if (text.contains("OPTICAL") || text.contains("CD ROM")
-                || text.contains("DVD")) {
+        if (text.contains("OPTICAL") || text.contains("CD-ROM")
+                || text.contains("CD ROM") || text.contains("DVD")
+                || text.contains("BLU-RAY")) {
             return "Optical";
         }
         if (text.contains("REMOVABLE") || text.contains("EXTERNAL")
                 || "USB".equalsIgnoreCase(interfaceType)) {
             return "Removable";
         }
-        if (text.contains("FIXED")) {
-            return "Unknown";
+        if (text.contains("FIXED") || text.contains("HDD")) {
+            return "HDD";
         }
         return "Unknown";
     }
@@ -259,13 +263,21 @@ public final class WindowsStorageInfo extends AbstractStorageInfo {
     }
 
     private static Boolean removable(String mediaType, String interfaceType,
-            String type) {
-        if ("Removable".equals(type) || "Optical".equals(type)) {
+            String diskType, Map<String, String> physical) {
+        if ("Removable".equals(diskType) || "Optical".equals(diskType)) {
+            return Boolean.TRUE;
+        }
+        if (physical != null && "7".equals(physical.get("BusType"))) {
+            return Boolean.TRUE;
+        }
+        if ("USB".equalsIgnoreCase(interfaceType)) {
             return Boolean.TRUE;
         }
         String media = normalize(mediaType);
-        if (media.contains("REMOVABLE") || media.contains("EXTERNAL")
-                || "USB".equalsIgnoreCase(interfaceType)) {
+        if (media == null) {
+            return null;
+        }
+        if (media.contains("REMOVABLE") || media.contains("EXTERNAL")) {
             return Boolean.TRUE;
         }
         if (media.contains("FIXED") || media.contains("HARD DISK")) {

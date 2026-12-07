@@ -97,6 +97,7 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
                 return "up";
             case 0:
             case 1:
+            case 7:
                 return "down";
             default:
                 return status < 0 ? null : "unknown";
