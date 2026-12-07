@@ -54,6 +54,50 @@ class WindowsMemoryInfoTest {
     }
 
     @Test
+    void exposesMemoryModules() {
+        ParsedData data = WindowsMemoryInfo.parseWmi(
+                TestData.map(), TestData.map(),
+                TestData.map("TotalPhysicalMemory", "17179869184"),
+                Arrays.asList(TestData.map(
+                        "DeviceLocator", "DIMM_A1",
+                        "Capacity", "8589934592",
+                        "ConfiguredClockSpeed", "3200",
+                        "SMBIOSMemoryType", "26",
+                        "Manufacturer", "Test",
+                        "PartNumber", "PN1")));
+
+        assertEquals("1", data.get("module_count"));
+        assertEquals("DIMM_A1", data.get("module_0_slot"));
+        assertEquals("8589934592", data.get("module_0_size_bytes"));
+        assertEquals("3200", data.get("module_0_speed_mhz"));
+        assertEquals("DDR4", data.get("module_0_type"));
+    }
+
+    @Test
+    void mapsSmbiosMemoryTypes() {
+        ParsedData data = WindowsMemoryInfo.parseWmi(
+                TestData.map(), TestData.map(),
+                TestData.map("TotalPhysicalMemory", "1024"),
+                Arrays.asList(TestData.map("SMBIOSMemoryType", "18",
+                        "Capacity", "1024")));
+
+        assertEquals("DDR", data.get("module_0_type"));
+    }
+
+    @Test
+    void fallsBackToSpeedWhenConfiguredClockIsZero() {
+        ParsedData data = WindowsMemoryInfo.parseWmi(
+                TestData.map(), TestData.map(),
+                TestData.map("TotalPhysicalMemory", "1024"),
+                Arrays.asList(TestData.map(
+                        "ConfiguredClockSpeed", "0",
+                        "Speed", "2400",
+                        "Capacity", "1024")));
+
+        assertEquals("2400", data.get("module_0_speed_mhz"));
+    }
+
+    @Test
     void fallsBackToTotalVisibleMemorySize() {
         ParsedData data = WindowsMemoryInfo.parseWmi(
                 TestData.map("TotalVisibleMemorySize", "33554432"),

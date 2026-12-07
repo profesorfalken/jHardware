@@ -25,6 +25,7 @@ import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.info.display.AbstractDisplayInfo;
 import org.jutils.jhardware.util.CommandResult;
 import org.jutils.jhardware.util.CommandRunner;
+import org.jutils.jhardware.util.EdidParser;
 import org.jutils.jhardware.util.HardwareInfoUtils;
 import org.jutils.jhardware.util.SystemCommandRunner;
 
@@ -69,7 +70,9 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         if (result.isSuccess() && !result.stdout().trim().isEmpty()) {
             ParsedData parsed = parseXrandr(result.stdout());
             if (parsed.getInt("numOfDisplays", 0) > 0) {
-                return parsed;
+                data.merge(parsed);
+                enrichFromDrm(data, parseDrm(drmRoot));
+                return data;
             }
             data.warn("xrandr did not report any connected display");
         } else {
@@ -110,6 +113,10 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
                 String name = trimmed.split("\\s+")[0];
                 count++;
                 data.put("name_" + count, name);
+                data.put("connector_" + count, name);
+                if (trimmed.contains(" primary ")) {
+                    data.put("primary_" + count, "true");
+                }
                 String current = HardwareInfoUtils
                         .extract(trimmed, "(\\d{3,5}x\\d{3,5})\\+\\d+\\+\\d+")
                         .orElse(null);
@@ -167,6 +174,36 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         return data;
     }
 
+    private static void enrichFromDrm(ParsedData data, ParsedData drm) {
+        int displays = data.getInt("numOfDisplays", 0);
+        int drmDisplays = drm.getInt("numOfDisplays", 0);
+        for (int i = 0; i < displays; i++) {
+            String connector = data.get("connector_" + i);
+            if (connector == null) {
+                continue;
+            }
+            for (int j = 0; j < drmDisplays; j++) {
+                if (!connector.equals(drm.get("connector_" + j))) {
+                    continue;
+                }
+                copy(drm, data, "manufacturer_", j, i);
+                copy(drm, data, "model_", j, i);
+                copy(drm, data, "serial_", j, i);
+                copy(drm, data, "diagonal_inches_", j, i);
+                copy(drm, data, "brightness_percent_", j, i);
+                break;
+            }
+        }
+    }
+
+    private static void copy(ParsedData source, ParsedData target, String key,
+            int sourceIndex, int targetIndex) {
+        String value = source.get(key + sourceIndex);
+        if (value != null) {
+            target.put(key + targetIndex, value);
+        }
+    }
+
     /**
      * Parses connected DRM connectors.
      *
@@ -200,6 +237,21 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
             List<String> modes = HardwareInfoUtils
                     .readLines(connector.resolve("modes").toString());
             data.put("name_" + count, name);
+            data.put("connector_" + count, name);
+            Integer brightness = brightnessPercent(name);
+            if (brightness != null) {
+                data.put("brightness_percent_" + count, String.valueOf(brightness));
+            }
+            EdidParser.Data edid = readEdid(connector);
+            if (edid != null) {
+                data.put("manufacturer_" + count, edid.manufacturer());
+                data.put("model_" + count, edid.model());
+                data.put("serial_" + count, edid.serial());
+                if (edid.diagonalInches() != null) {
+                    data.put("diagonal_inches_" + count,
+                            String.valueOf(edid.diagonalInches()));
+                }
+            }
             if (!modes.isEmpty()) {
                 data.put("current_res_" + count, modes.get(0).trim());
                 java.util.LinkedHashSet<String> available = new java.util.LinkedHashSet<>();
@@ -217,6 +269,41 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         }
         data.put("numOfDisplays", String.valueOf(count));
         return data;
+    }
+
+    private static EdidParser.Data readEdid(Path connector) {
+        try {
+            return EdidParser.parse(Files.readAllBytes(connector.resolve("edid")));
+        } catch (IOException | SecurityException ex) {
+            return null;
+        }
+    }
+
+    private static Integer brightnessPercent(String connector) {
+        if (connector == null || !(connector.startsWith("eDP")
+                || connector.startsWith("LVDS") || connector.startsWith("DSI"))) {
+            return null;
+        }
+        Path backlight = Paths.get("/sys/class/backlight");
+        if (!Files.isDirectory(backlight)) {
+            return null;
+        }
+        try (java.util.stream.Stream<Path> paths = Files.list(backlight)) {
+            Path device = paths.filter(Files::isDirectory).findFirst().orElse(null);
+            if (device == null) {
+                return null;
+            }
+            Long current = HardwareInfoUtils.parseLong(
+                    HardwareInfoUtils.readValue(device.resolve("brightness")).orElse(null), -1L);
+            Long max = HardwareInfoUtils.parseLong(
+                    HardwareInfoUtils.readValue(device.resolve("max_brightness")).orElse(null), -1L);
+            if (current == null || max == null || current < 0L || max <= 0L) {
+                return null;
+            }
+            return (int) Math.round(100.0 * current / max);
+        } catch (IOException | SecurityException ex) {
+            return null;
+        }
     }
 
     private static String firstLine(String value) {

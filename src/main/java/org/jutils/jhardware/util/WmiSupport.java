@@ -62,6 +62,24 @@ public final class WmiSupport {
     }
 
     /**
+     * @param namespace WMI namespace, for example {@code root/wmi}
+     * @param wmiClass  WMI class name
+     * @return every object as a list of maps, or an empty list
+     */
+    public static List<Map<String, String>> list(String namespace, String wmiClass) {
+        try {
+            List<Map<String, String>> values = WMI4Java.get().namespace(namespace)
+                    .VBSEngine().getWMIObjectList(wmiClass);
+            return values == null
+                    ? java.util.Collections.<Map<String, String>>emptyList()
+                    : java.util.Collections.unmodifiableList(
+                            new java.util.ArrayList<>(values));
+        } catch (RuntimeException ex) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    /**
      * Reads a class from a non-default namespace.
      *
      * @param namespace WMI namespace, for example {@code root/wmi}

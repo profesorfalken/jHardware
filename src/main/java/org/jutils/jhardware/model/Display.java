@@ -26,6 +26,13 @@ public class Display implements Serializable {
     private String currentResolution;
     private String refreshRate;
     private String[] supportedResolutions = new String[0];
+    private String manufacturer;
+    private String model;
+    private String serialNumber;
+    private Double diagonalInches;
+    private String connector;
+    private Boolean primary;
+    private Integer brightnessPercent;
 
     public String getName() {
         return name;
@@ -58,7 +65,8 @@ public class Display implements Serializable {
     }
 
     /**
-     * @return supported modes in {@code WIDTHxHEIGHT@REFRESH} form; never
+     * @return supported modes in {@code WIDTHxHEIGHT@REFRESH} form when a
+     *         refresh rate is available, otherwise {@code WIDTHxHEIGHT}; never
      *         {@code null}
      */
     public String[] getSupportedResolutions() {
@@ -72,6 +80,75 @@ public class Display implements Serializable {
     public void setSupportedResolutions(String[] supportedResolutions) {
         this.supportedResolutions = supportedResolutions == null
                 ? new String[0] : supportedResolutions.clone();
+    }
+
+    public String getManufacturer() {
+        return manufacturer;
+    }
+
+    public void setManufacturer(String manufacturer) {
+        this.manufacturer = manufacturer;
+    }
+
+    /**
+     * @return platform-specific model: EDID product code on Linux, friendly
+     *         monitor name on Windows
+     */
+    public String getModel() {
+        return model;
+    }
+
+    public void setModel(String model) {
+        this.model = model;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public void setSerialNumber(String serialNumber) {
+        this.serialNumber = serialNumber;
+    }
+
+    /**
+     * @return diagonal size in inches, when available
+     */
+    public Double getDiagonalInches() {
+        return diagonalInches;
+    }
+
+    public void setDiagonalInches(Double diagonalInches) {
+        this.diagonalInches = diagonalInches;
+    }
+
+    /**
+     * @return connector name such as {@code HDMI-A-1} or {@code eDP-1}
+     */
+    public String getConnector() {
+        return connector;
+    }
+
+    public void setConnector(String connector) {
+        this.connector = connector;
+    }
+
+    /**
+     * @return whether this is the primary display, or {@code null} when unknown
+     */
+    public Boolean getPrimary() {
+        return primary;
+    }
+
+    public void setPrimary(Boolean primary) {
+        this.primary = primary;
+    }
+
+    public Integer getBrightnessPercent() {
+        return brightnessPercent;
+    }
+
+    public void setBrightnessPercent(Integer brightnessPercent) {
+        this.brightnessPercent = brightnessPercent;
     }
 
     /**

@@ -20,6 +20,7 @@ import java.util.function.LongSupplier;
 import java.util.concurrent.ConcurrentMap;
 import org.jutils.jhardware.info.HardwareFactory;
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
 import org.jutils.jhardware.model.DisplayInfo;
@@ -28,6 +29,7 @@ import org.jutils.jhardware.model.MemoryInfo;
 import org.jutils.jhardware.model.MotherboardInfo;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.jutils.jhardware.model.OSInfo;
+import org.jutils.jhardware.model.StorageInfo;
 import org.jutils.jhardware.model.ProcessorInfo;
 import org.jutils.jhardware.util.CommandRunner;
 import org.jutils.jhardware.util.OsFamily;
@@ -56,7 +58,8 @@ public final class HardwareInfoService {
             = new ConcurrentHashMap<>();
     private final ConcurrentMap<InfoType, Object> loadLocks
             = new ConcurrentHashMap<>();
-    private final AtomicLong generation = new AtomicLong();
+    private final ConcurrentMap<InfoType, AtomicLong> generations
+            = new ConcurrentHashMap<>();
 
     /**
      * Creates a service for the current machine without caching.
@@ -144,6 +147,14 @@ public final class HardwareInfoService {
         return (GraphicsCardInfo) getInfo(InfoType.GRAPHICSCARD);
     }
 
+    public BatteryInfo getBatteryInfo() {
+        return (BatteryInfo) getInfo(InfoType.BATTERY);
+    }
+
+    public StorageInfo getStorageInfo() {
+        return (StorageInfo) getInfo(InfoType.STORAGE);
+    }
+
     /**
      * Reads every component and returns the aggregate snapshot.
      *
@@ -156,7 +167,8 @@ public final class HardwareInfoService {
     public HardwareSnapshot getSnapshot() {
         return new HardwareSnapshot(getProcessorInfo(), getMemoryInfo(),
                 getBiosInfo(), getMotherboardInfo(), getOSInfo(),
-                getNetworkInfo(), getDisplayInfo(), getGraphicsCardInfo());
+                getNetworkInfo(), getDisplayInfo(), getGraphicsCardInfo(),
+                getBatteryInfo(), getStorageInfo());
     }
 
     /**
@@ -174,20 +186,23 @@ public final class HardwareInfoService {
         }
 
         CacheEntry entry = cache.get(type);
-        if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
+        if (entry != null && entry.generation == generation(type)
+                && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
             return entry.value;
         }
 
         Object lock = loadLocks.computeIfAbsent(type, key -> new Object());
         synchronized (lock) {
             entry = cache.get(type);
-            if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
+            if (entry != null && entry.generation == generation(type)
+                    && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
                 return entry.value;
             }
-            long generationBeforeLoad = generation.get();
+            long generationBeforeLoad = generation(type);
             ComponentInfo value = load(type);
-            if (generation.get() == generationBeforeLoad) {
-                cache.put(type, new CacheEntry(value, nanoTime.getAsLong()));
+            if (generation(type) == generationBeforeLoad) {
+                cache.put(type, new CacheEntry(value, nanoTime.getAsLong(),
+                        generationBeforeLoad));
             }
             return value;
         }
@@ -200,7 +215,18 @@ public final class HardwareInfoService {
      */
     public void invalidate(InfoType type) {
         Objects.requireNonNull(type, "type");
-        generation.incrementAndGet();
+        if (type == InfoType.DISPLAY || type == InfoType.GRAPHICSCARD) {
+            invalidateOne(InfoType.DISPLAY);
+            invalidateOne(InfoType.GRAPHICSCARD);
+            org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
+        } else {
+            invalidateOne(type);
+        }
+    }
+
+    private void invalidateOne(InfoType type) {
+        generation(type);
+        generations.get(type).incrementAndGet();
         cache.remove(type);
     }
 
@@ -208,8 +234,16 @@ public final class HardwareInfoService {
      * Removes every cached component.
      */
     public void invalidateAll() {
-        generation.incrementAndGet();
+        for (InfoType type : InfoType.values()) {
+            generation(type);
+            generations.get(type).incrementAndGet();
+        }
         cache.clear();
+        org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
+    }
+
+    private long generation(InfoType type) {
+        return generations.computeIfAbsent(type, key -> new AtomicLong()).get();
     }
 
     private ComponentInfo load(InfoType type) {
@@ -220,10 +254,12 @@ public final class HardwareInfoService {
 
         private final ComponentInfo value;
         private final long createdAtNanos;
+        private final long generation;
 
-        CacheEntry(ComponentInfo value, long createdAtNanos) {
+        CacheEntry(ComponentInfo value, long createdAtNanos, long generation) {
             this.value = value;
             this.createdAtNanos = createdAtNanos;
+            this.generation = generation;
         }
 
         boolean isValid(long nowNanos, long ttlNanos) {

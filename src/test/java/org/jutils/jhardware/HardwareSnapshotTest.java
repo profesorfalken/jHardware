@@ -58,8 +58,10 @@ class HardwareSnapshotTest {
         assertSame(network, snapshot.getNetwork());
         assertSame(displays, snapshot.getDisplays());
         assertSame(gpus, snapshot.getGraphicsCards());
-        assertEquals(8, snapshot.getAll().size());
+        assertEquals(10, snapshot.getAll().size());
         assertSame(cpu, snapshot.get(InfoType.PROCESSOR));
+        assertSame(snapshot.getBattery(), snapshot.get(InfoType.BATTERY));
+        assertSame(snapshot.getStorage(), snapshot.get(InfoType.STORAGE));
     }
 
     @Test
@@ -81,7 +83,9 @@ class HardwareSnapshotTest {
         }
 
         assertEquals("Serializable CPU", copy.getProcessor().getModelName());
-        assertEquals(8, copy.getAll().size());
+        assertEquals(10, copy.getAll().size());
+        assertSame(copy.getBattery(), copy.get(InfoType.BATTERY));
+        assertSame(copy.getStorage(), copy.get(InfoType.STORAGE));
     }
 
     @Test

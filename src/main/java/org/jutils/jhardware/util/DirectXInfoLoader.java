@@ -104,12 +104,18 @@ public enum DirectXInfoLoader {
      */
     public Result getResult(CommandRunner runner) {
         Result local = cached;
-        if (local != null) {
+        if (local != null && !local.displays().isEmpty()) {
             return local;
         }
         synchronized (lock) {
-            if (cached == null) {
-                cached = load(runner == null ? SystemCommandRunner.defaultRunner() : runner);
+            if (cached == null || cached.displays().isEmpty()) {
+                Result loaded = load(runner == null
+                        ? SystemCommandRunner.defaultRunner() : runner);
+                if (!loaded.displays().isEmpty()) {
+                    cached = loaded;
+                } else {
+                    return loaded;
+                }
             }
             return cached;
         }

@@ -29,6 +29,14 @@ public class NetworkInterfaceInfo implements ComponentInfo {
     private String transmittedPackets;
     private String receivedBytes;
     private String transmittedBytes;
+    private Long speedMbps;
+    private Integer mtu;
+    private String state;
+    private String gateway;
+    private Long rxErrors;
+    private Long txErrors;
+    private Long rxDropped;
+    private Long txDropped;
 
     public String getName() {
         return name;
@@ -105,5 +113,76 @@ public class NetworkInterfaceInfo implements ComponentInfo {
 
     public void setTransmittedBytes(String transmittedBytes) {
         this.transmittedBytes = transmittedBytes;
+    }
+
+    /**
+     * @return link speed in Mbps, or {@code null} when unknown
+     */
+    public Long getSpeedMbps() {
+        return speedMbps;
+    }
+
+    public void setSpeedMbps(Long speedMbps) {
+        this.speedMbps = speedMbps;
+    }
+
+    public Integer getMtu() {
+        return mtu;
+    }
+
+    public void setMtu(Integer mtu) {
+        this.mtu = mtu;
+    }
+
+    /**
+     * @return operational state such as {@code up}, {@code down} or
+     *         {@code unknown}
+     */
+    public String getState() {
+        return state;
+    }
+
+    public void setState(String state) {
+        this.state = state;
+    }
+
+    public String getGateway() {
+        return gateway;
+    }
+
+    public void setGateway(String gateway) {
+        this.gateway = gateway;
+    }
+
+    public Long getRxErrors() {
+        return rxErrors;
+    }
+
+    public void setRxErrors(Long rxErrors) {
+        this.rxErrors = rxErrors;
+    }
+
+    public Long getTxErrors() {
+        return txErrors;
+    }
+
+    public void setTxErrors(Long txErrors) {
+        this.txErrors = txErrors;
+    }
+
+    public Long getRxDropped() {
+        return rxDropped;
+    }
+
+    public void setRxDropped(Long rxDropped) {
+        this.rxDropped = rxDropped;
+    }
+
+    public Long getTxDropped() {
+        return txDropped;
+    }
+
+    public void setTxDropped(Long txDropped) {
+        this.txDropped = txDropped;
     }
 }

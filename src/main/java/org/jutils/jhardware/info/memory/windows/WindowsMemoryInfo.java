@@ -85,15 +85,94 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
         put(data, "MemFree", "MemFreeBytes", freeBytes);
         put(data, "MemAvailable", "MemAvailableBytes", availableBytes);
 
+        if (modules != null && !modules.isEmpty()) {
+            data.put("module_count", String.valueOf(modules.size()));
+            for (int i = 0; i < modules.size(); i++) {
+                Map<String, String> module = modules.get(i);
+                String prefix = "module_" + i + "_";
+                putValue(data, prefix + "slot", HardwareInfoUtils.firstNonBlank(
+                        module.get("DeviceLocator"), module.get("BankLabel")));
+                putValue(data, prefix + "size_bytes", module.get("Capacity"));
+                putValue(data, prefix + "speed_mhz",
+                        speed(module.get("ConfiguredClockSpeed"), module.get("Speed")));
+                putValue(data, prefix + "type", memoryType(
+                        module.get("SMBIOSMemoryType"), module.get("MemoryType")));
+                putValue(data, prefix + "manufacturer", module.get("Manufacturer"));
+                putValue(data, prefix + "part_number", module.get("PartNumber"));
+            }
+        }
+
         if (totalBytes < 0L) {
             data.warn("Total physical memory could not be determined");
         }
         return data;
     }
 
+    private static String speed(String configured, String speed) {
+        int configuredValue = HardwareInfoUtils.parseInt(configured, -1);
+        if (configuredValue > 0) {
+            return String.valueOf(configuredValue);
+        }
+        int speedValue = HardwareInfoUtils.parseInt(speed, -1);
+        return speedValue > 0 ? String.valueOf(speedValue) : null;
+    }
+
+    private static String memoryType(String smbiosCode, String cimCode) {
+        int smbios = HardwareInfoUtils.parseInt(smbiosCode, -1);
+        switch (smbios) {
+            case 18:
+                return "DDR";
+            case 19:
+                return "DDR2";
+            case 20:
+                return "DDR2 FB-DIMM";
+            case 24:
+                return "DDR3";
+            case 26:
+                return "DDR4";
+            case 27:
+                return "LPDDR";
+            case 28:
+                return "LPDDR2";
+            case 29:
+                return "LPDDR3";
+            case 30:
+                return "LPDDR4";
+            case 34:
+                return "DDR5";
+            case 35:
+                return "LPDDR5";
+            default:
+                break;
+        }
+        int cim = HardwareInfoUtils.parseInt(cimCode, -1);
+        switch (cim) {
+            case 20:
+                return "DDR";
+            case 21:
+                return "DDR2";
+            case 22:
+                return "DDR2 FB-DIMM";
+            case 24:
+                return "DDR3";
+            case 26:
+                return "DDR4";
+            case 34:
+                return "DDR5";
+            default:
+                return smbiosCode == null && cimCode == null ? null : "Unknown";
+        }
+    }
+
     private static long kilobytesToBytes(String raw) {
         long kilobytes = HardwareInfoUtils.parseLong(raw, -1L);
         return kilobytes < 0L ? -1L : kilobytes * 1024L;
+    }
+
+    private static void putValue(ParsedData data, String key, String value) {
+        if (value != null) {
+            data.put(key, value);
+        }
     }
 
     private static void put(ParsedData data, String stringKey, String bytesKey, long bytes) {

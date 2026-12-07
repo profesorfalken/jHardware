@@ -13,6 +13,7 @@
  */
 package org.jutils.jhardware.info.bios.unix;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -54,6 +55,12 @@ public final class UnixBiosInfo extends AbstractBiosInfo {
         read(data, "bios_date", "Release Date");
         read(data, "bios_vendor", "Vendor");
         read(data, "bios_version", "Version");
+        data.put("FirmwareType", Files.isDirectory(Paths.get("/sys/firmware/efi"))
+                ? "UEFI" : "BIOS");
+        Boolean secureBoot = secureBoot();
+        if (secureBoot != null) {
+            data.put("SecureBoot", String.valueOf(secureBoot));
+        }
 
         boolean missing = data.get("Vendor") == null
                 || data.get("Release Date") == null
@@ -80,6 +87,17 @@ public final class UnixBiosInfo extends AbstractBiosInfo {
             data.warn("No BIOS information could be retrieved");
         }
         return data;
+    }
+
+    private static Boolean secureBoot() {
+        Path efivar = Paths.get("/sys/firmware/efi/efivars/"
+                + "SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c");
+        try {
+            byte[] value = Files.readAllBytes(efivar);
+            return value.length == 0 ? null : value[value.length - 1] != 0;
+        } catch (java.io.IOException | SecurityException ex) {
+            return null;
+        }
     }
 
     private void read(ParsedData data, String fileName, String key) {

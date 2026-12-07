@@ -58,6 +58,7 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
             data.merge(parseWmiDesktopMonitors());
         }
         data.addWarnings(directX.warnings());
+        applyMonitorIds(data);
         applySupportedResolutions(data);
         if (data.getInt("numOfDisplays", 0) == 0) {
             data.warn("No display device was reported by dxdiag or WMI");
@@ -129,6 +130,108 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
         }
         data.put("numOfDisplays", String.valueOf(count));
         return data;
+    }
+
+    private static void applyMonitorIds(ParsedData data) {
+        List<Map<String, String>> monitors = WmiSupport.list("root/wmi", "WmiMonitorID");
+        List<Map<String, String>> params = WmiSupport.list("root/wmi",
+                "WmiMonitorBasicDisplayParams");
+        int displays = data.getInt("numOfDisplays", 0);
+        if (displays == 0) {
+            return;
+        }
+        if (monitors.size() != displays) {
+            data.warn("WMI returned " + monitors.size() + " monitor identities for "
+                    + displays + " displays; unmatched identities are left null");
+        }
+        Map<String, Map<String, String>> paramsByInstance = new java.util.LinkedHashMap<>();
+        for (Map<String, String> param : params) {
+            if (param.get("InstanceName") != null) {
+                paramsByInstance.put(param.get("InstanceName"), param);
+            }
+        }
+        java.util.Set<Integer> used = new java.util.HashSet<>();
+        int unmatched = 0;
+        for (int i = 0; i < displays; i++) {
+            Integer index = matchMonitor(data.get("name_" + i), monitors,
+                    displays == 1 && monitors.size() == 1, used);
+            if (index == null) {
+                unmatched++;
+                continue;
+            }
+            used.add(index);
+            Map<String, String> monitor = monitors.get(index);
+            data.put("manufacturer_" + i, decodeIdArray(monitor.get("ManufacturerName")));
+            data.put("model_" + i, decodeIdArray(monitor.get("UserFriendlyName")));
+            data.put("serial_" + i, decodeIdArray(monitor.get("SerialNumberID")));
+            Map<String, String> param = paramsByInstance.get(monitor.get("InstanceName"));
+            if (param != null) {
+                Double diagonal = diagonal(param);
+                if (diagonal != null) {
+                    data.put("diagonal_inches_" + i, String.valueOf(diagonal));
+                }
+            }
+        }
+        if (unmatched > 0) {
+            data.warn(unmatched + " monitor identity entries could not be matched "
+                    + "unambiguously and were left null");
+        }
+    }
+
+    static Integer matchMonitor(String displayName,
+            List<Map<String, String>> monitors, boolean singleMatch,
+            java.util.Set<Integer> used) {
+        java.util.List<Integer> matches = new java.util.ArrayList<>();
+        for (int i = 0; i < monitors.size(); i++) {
+            if (used.contains(i)) {
+                continue;
+            }
+            String name = decodeIdArray(monitors.get(i).get("UserFriendlyName"));
+            if (displayName != null && name != null
+                    && name.equalsIgnoreCase(displayName.trim())) {
+                matches.add(i);
+            }
+        }
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.size() > 1) {
+            return null;
+        }
+        if (singleMatch) {
+            for (int i = 0; i < monitors.size(); i++) {
+                if (!used.contains(i)) {
+                    return i;
+                }
+            }
+        }
+        return null;
+    }
+
+    static String decodeIdArray(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = raw.trim().replace("[", "").replace("]", "");
+        String[] values = normalized.split("[,\\s]+");
+        StringBuilder text = new StringBuilder();
+        for (String value : values) {
+            int code = HardwareInfoUtils.parseInt(value.trim(), -1);
+            if (code <= 0) {
+                break;
+            }
+            text.append((char) code);
+        }
+        return text.length() == 0 ? null : text.toString().trim();
+    }
+
+    private static Double diagonal(Map<String, String> params) {
+        Double width = HardwareInfoUtils.parseDouble(params.get("MaxHorizontalImageSize"));
+        Double height = HardwareInfoUtils.parseDouble(params.get("MaxVerticalImageSize"));
+        if (width == null || height == null || width <= 0.0 || height <= 0.0) {
+            return null;
+        }
+        return Math.sqrt(width * width + height * height) / 2.54;
     }
 
     private static void applySupportedResolutions(ParsedData data) {

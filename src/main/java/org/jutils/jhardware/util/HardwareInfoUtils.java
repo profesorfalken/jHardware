@@ -19,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -251,6 +252,67 @@ public class HardwareInfoUtils {
         } catch (NumberFormatException ex) {
             return defaultValue;
         }
+    }
+
+    /**
+     * Parses a boolean-like value.
+     *
+     * @param value input such as {@code true}, {@code yes}, {@code 1},
+     *              {@code false}, {@code no} or {@code 0}
+     * @return the parsed value, or {@code null} when unrecognized
+     */
+    public static Boolean parseBoolean(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("true".equals(normalized) || "yes".equals(normalized)
+                || "1".equals(normalized) || "on".equals(normalized)) {
+            return Boolean.TRUE;
+        }
+        if ("false".equals(normalized) || "no".equals(normalized)
+                || "0".equals(normalized) || "off".equals(normalized)) {
+            return Boolean.FALSE;
+        }
+        return null;
+    }
+
+    /**
+     * Parses a double, returning {@code null} instead of throwing.
+     *
+     * @param value input
+     * @return the parsed finite value, or {@code null}
+     */
+    public static Double parseDouble(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            double parsed = Double.parseDouble(value.trim());
+            return Double.isFinite(parsed) ? parsed : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Splits a comma/whitespace-separated list.
+     *
+     * @param value input, may be {@code null}
+     * @param regex separator expression
+     * @return an insertion-ordered list, never {@code null}
+     */
+    public static List<String> splitList(String value, String regex) {
+        List<String> result = new ArrayList<>();
+        if (value == null || value.trim().isEmpty() || regex == null) {
+            return result;
+        }
+        for (String part : value.trim().split(regex)) {
+            if (!part.trim().isEmpty()) {
+                result.add(part.trim());
+            }
+        }
+        return result;
     }
 
     /**

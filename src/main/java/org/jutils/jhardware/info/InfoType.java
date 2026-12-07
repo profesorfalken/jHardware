@@ -24,5 +24,7 @@ public enum InfoType {
     OS,
     NETWORK,
     DISPLAY,
-    GRAPHICSCARD
+    GRAPHICSCARD,
+    BATTERY,
+    STORAGE
 }

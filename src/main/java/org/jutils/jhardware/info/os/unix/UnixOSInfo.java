@@ -74,6 +74,7 @@ public final class UnixOSInfo extends AbstractOSInfo {
             data.put("Version", HardwareInfoUtils.firstNonBlank(
                     release.get("VERSION_ID"), release.get("VERSION"),
                     release.get("BUILD_ID")));
+            data.put("BuildNumber", release.get("BUILD_ID"));
         } else {
             data.warn("/etc/os-release is not available; falling back to lsb_release");
             CommandResult result = runner.run("lsb_release", "-a");
@@ -92,6 +93,14 @@ public final class UnixOSInfo extends AbstractOSInfo {
 
         readBootTime(procStatPath).ifPresent(seconds -> data.put("LastBootTime",
                 Instant.ofEpochSecond(seconds).toString()));
+        data.put("Architecture", System.getProperty("os.arch"));
+        data.put("Locale", java.util.Locale.getDefault().toLanguageTag());
+        data.put("Hostname", HardwareInfoUtils.readFirstLine(
+                "/proc/sys/kernel/hostname").orElse(null));
+        Long uptime = readUptime(Paths.get("/proc/uptime"));
+        if (uptime != null) {
+            data.put("UptimeSeconds", String.valueOf(uptime));
+        }
 
         if (data.get("Name") == null) {
             data.warn("The operating-system name could not be determined");
@@ -130,6 +139,19 @@ public final class UnixOSInfo extends AbstractOSInfo {
             }
         }
         return values;
+    }
+
+    private static Long readUptime(Path path) {
+        String first = HardwareInfoUtils.readFirstLine(path.toString()).orElse(null);
+        if (first == null) {
+            return null;
+        }
+        String[] parts = first.trim().split("\\s+");
+        try {
+            return (long) Double.parseDouble(parts[0]);
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException ex) {
+            return null;
+        }
     }
 
     /**

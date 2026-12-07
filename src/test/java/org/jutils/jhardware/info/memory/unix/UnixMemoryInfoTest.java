@@ -27,7 +27,7 @@ class UnixMemoryInfoTest {
 
     @Test
     void parsesMemoryValuesAndConvertsToBytes() {
-        String output = String.join("\n", "MemTotal:       32662336 kB", "MemFree:         1447704 kB", "MemAvailable:   19120828 kB", "Buffers:            1488 kB", "Cached:          19962616 kB");
+        String output = String.join("\n", "MemTotal:       32662336 kB", "MemFree:         1447704 kB", "MemAvailable:   19120828 kB", "Buffers:            1488 kB", "Cached:          19962616 kB", "SwapTotal:       2097148 kB", "SwapFree:        1048574 kB");
 
         ParsedData data = UnixMemoryInfo.parseMeminfo(Arrays.asList(output.split("\\R")));
 
@@ -37,6 +37,10 @@ class UnixMemoryInfoTest {
         assertEquals(String.valueOf(32662336L * 1024L), data.get("MemTotalBytes"));
         assertEquals(String.valueOf(1447704L * 1024L), data.get("MemFreeBytes"));
         assertEquals(String.valueOf(19120828L * 1024L), data.get("MemAvailableBytes"));
+        assertEquals(String.valueOf(2097148L * 1024L), data.get("SwapTotalBytes"));
+        assertEquals(String.valueOf(1048574L * 1024L), data.get("SwapFreeBytes"));
+        assertEquals(String.valueOf(1488L * 1024L), data.get("BuffersBytes"));
+        assertEquals(String.valueOf(19962616L * 1024L), data.get("CachedBytes"));
     }
 
     @Test

@@ -31,12 +31,22 @@ class WindowsOSInfoTest {
                 "Caption", "Microsoft Windows 11 Pro",
                 "Manufacturer", "Microsoft Corporation",
                 "Version", "10.0.22631",
+                "BuildNumber", "22631",
+                "OSArchitecture", "64-bit",
+                "InstallDate", "20250101000000.000000+000",
+                "CSName", "TEST-PC",
+                "Locale", "0409",
                 "LastBootUpTime", "20261111155822.000000+060"));
 
         assertEquals("Microsoft Windows 11 Pro", data.get("Name"));
         assertEquals("Microsoft Corporation", data.get("Manufacturer"));
         assertEquals("10.0.22631", data.get("Version"));
         assertEquals("2026-11-11T15:58:22+01:00", data.get("LastBootTime"));
+        assertEquals("22631", data.get("BuildNumber"));
+        assertEquals("64-bit", data.get("Architecture"));
+        assertEquals("2025-01-01T00:00:00Z", data.get("InstallDate"));
+        assertEquals("TEST-PC", data.get("Hostname"));
+        assertEquals("0409", data.get("Locale"));
     }
 
     @Test

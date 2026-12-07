@@ -20,6 +20,7 @@ import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.GraphicsCard;
 import org.jutils.jhardware.model.GraphicsCardInfo;
+import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
  * Base class for graphics-card providers.
@@ -74,6 +75,12 @@ public abstract class AbstractGraphicsCardInfo implements HardwareInfo {
             card.setDeviceType(safe.get("device_type_" + i));
             card.setTemperature(safe.get("temperature_" + i));
             card.setFanSpeed(safe.get("fan_speed_" + i));
+            card.setVramBytes(longOrNull(safe.get("vram_bytes_" + i)));
+            card.setDriverVersion(safe.get("driver_version_" + i));
+            card.setDriverDate(safe.get("driver_date_" + i));
+            card.setPciId(safe.get("pci_id_" + i));
+            card.setCurrentMode(safe.get("current_mode_" + i));
+            card.setStatus(safe.get("status_" + i));
             cards.add(card);
         }
         info.setGraphicsCards(cards);
@@ -86,5 +93,10 @@ public abstract class AbstractGraphicsCardInfo implements HardwareInfo {
         info.setFullInfo(safe.values());
         info.setWarnings(safe.warnings());
         return info;
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
     }
 }

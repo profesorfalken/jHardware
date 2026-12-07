@@ -17,6 +17,7 @@ import java.util.Map;
 import org.jutils.jhardware.info.HardwareInfo;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.ProcessorInfo;
+import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
  * Base class for processor providers.
@@ -73,6 +74,16 @@ public abstract class AbstractProcessorInfo implements HardwareInfo {
         info.setStepping(safe.get("stepping"));
         info.setTemperature(safe.get("temperature"));
         info.setVendorId(safe.get("vendor_id"));
+        info.setPhysicalCores(safe.get("physical cores"));
+        info.setLogicalCores(safe.get("logical cores"));
+        info.setSocket(safe.get("socket"));
+        info.setCacheSizeBytes(longOrNull(safe.get("cache size bytes")));
+        info.setL2CacheBytes(longOrNull(safe.get("l2 cache bytes")));
+        info.setL3CacheBytes(longOrNull(safe.get("l3 cache bytes")));
+        info.setVirtualization(HardwareInfoUtils.parseBoolean(
+                safe.get("virtualization")));
+        info.setFeatures(HardwareInfoUtils.splitList(
+                safe.get("features"), "[,\\s]+"));
         return info;
     }
 
@@ -82,5 +93,10 @@ public abstract class AbstractProcessorInfo implements HardwareInfo {
         info.setFullInfo(safe.values());
         info.setWarnings(safe.warnings());
         return info;
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
     }
 }

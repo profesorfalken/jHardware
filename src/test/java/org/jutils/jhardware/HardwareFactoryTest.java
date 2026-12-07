@@ -22,6 +22,10 @@ import org.jutils.jhardware.info.HardwareFactory;
 import org.jutils.jhardware.info.InfoType;
 import org.jutils.jhardware.info.memory.unix.UnixMemoryInfo;
 import org.jutils.jhardware.info.memory.windows.WindowsMemoryInfo;
+import org.jutils.jhardware.info.battery.unix.UnixBatteryInfo;
+import org.jutils.jhardware.info.battery.windows.WindowsBatteryInfo;
+import org.jutils.jhardware.info.storage.unix.UnixStorageInfo;
+import org.jutils.jhardware.info.storage.windows.WindowsStorageInfo;
 import org.jutils.jhardware.util.FakeCommandRunner;
 import org.jutils.jhardware.util.OsFamily;
 
@@ -43,6 +47,14 @@ class HardwareFactoryTest {
                 instanceof UnixMemoryInfo);
         assertTrue(HardwareFactory.get(InfoType.MEMORY, OsFamily.WINDOWS, runner)
                 instanceof WindowsMemoryInfo);
+        assertTrue(HardwareFactory.get(InfoType.BATTERY, OsFamily.LINUX, runner)
+                instanceof UnixBatteryInfo);
+        assertTrue(HardwareFactory.get(InfoType.BATTERY, OsFamily.WINDOWS, runner)
+                instanceof WindowsBatteryInfo);
+        assertTrue(HardwareFactory.get(InfoType.STORAGE, OsFamily.LINUX, runner)
+                instanceof UnixStorageInfo);
+        assertTrue(HardwareFactory.get(InfoType.STORAGE, OsFamily.WINDOWS, runner)
+                instanceof WindowsStorageInfo);
     }
 
     @Test

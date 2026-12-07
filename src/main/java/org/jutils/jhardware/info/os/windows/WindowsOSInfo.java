@@ -17,6 +17,10 @@ import com.profesorfalken.wmi4java.WMIClass;
 import java.util.Map;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.info.os.AbstractOSInfo;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import org.jutils.jhardware.util.WmiDateUtils;
 import org.jutils.jhardware.util.WmiSupport;
 
@@ -49,11 +53,33 @@ public final class WindowsOSInfo extends AbstractOSInfo {
         data.put("Manufacturer", wmi.get("Manufacturer"));
         data.put("Version", wmi.get("Version"));
         data.put("LastBootTime", WmiDateUtils.toIsoDateTime(wmi.get("LastBootUpTime")));
+        data.put("BuildNumber", wmi.get("BuildNumber"));
+        data.put("Architecture", wmi.get("OSArchitecture"));
+        data.put("InstallDate", WmiDateUtils.toIsoDateTime(wmi.get("InstallDate")));
+        data.put("Hostname", wmi.get("CSName"));
+        data.put("Locale", wmi.get("Locale"));
+        Long uptime = uptime(data.get("LastBootTime"));
+        if (uptime != null) {
+            data.put("UptimeSeconds", String.valueOf(uptime));
+        }
         if (data.get("Name") == null) {
             data.warn("The operating-system caption was not reported by WMI");
         }
         return data;
     }
+    private static Long uptime(String lastBoot) {
+        if (lastBoot == null) {
+            return null;
+        }
+        try {
+            Instant boot = OffsetDateTime.parse(lastBoot).toInstant();
+            long seconds = Duration.between(boot, Instant.now()).getSeconds();
+            return seconds < 0L ? null : seconds;
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
     @Override
     @Deprecated
     protected java.util.Map<String, String> parseInfo() {

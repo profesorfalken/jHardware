@@ -33,7 +33,10 @@ class WindowsProcessorInfoTest {
                 "Manufacturer", "GenuineIntel",
                 "NumberOfCores", "4",
                 "NumberOfLogicalProcessors", "8",
-                "L3CacheSize", "8192");
+                "L2CacheSize", "1024",
+                "L3CacheSize", "8192",
+                "SocketDesignation", "CPU0",
+                "VirtualizationFirmwareEnabled", "True");
 
         ParsedData data = WindowsProcessorInfo.parseWmi(wmi);
 
@@ -46,6 +49,12 @@ class WindowsProcessorInfoTest {
         assertEquals("GenuineIntel", data.get("vendor_id"));
         assertEquals("4", data.get("cpu cores"));
         assertEquals("8192 KB", data.get("cache size"));
+        assertEquals("4", data.get("physical cores"));
+        assertEquals("8", data.get("logical cores"));
+        assertEquals("CPU0", data.get("socket"));
+        assertEquals(String.valueOf(1024L * 1024L), data.get("l2 cache bytes"));
+        assertEquals(String.valueOf(8192L * 1024L), data.get("l3 cache bytes"));
+        assertEquals("true", data.get("virtualization"));
         assertTrue(data.warnings().isEmpty());
     }
 
