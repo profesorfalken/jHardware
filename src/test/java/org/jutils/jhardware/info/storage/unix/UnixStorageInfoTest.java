@@ -20,11 +20,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.jutils.jhardware.TestData;
 import org.jutils.jhardware.info.ParsedData;
 import org.jutils.jhardware.model.StorageInfo;
 
+@EnabledOnOs(OS.LINUX)
 class UnixStorageInfoTest {
 
     @TempDir
