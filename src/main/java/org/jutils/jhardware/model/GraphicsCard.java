@@ -158,6 +158,10 @@ public class GraphicsCard implements Serializable {
         this.currentMode = currentMode;
     }
 
+    /**
+     * @return platform-specific status; Linux reports the kernel driver name,
+     *         Windows reports the WMI status such as {@code OK}
+     */
     public String getStatus() {
         return status;
     }

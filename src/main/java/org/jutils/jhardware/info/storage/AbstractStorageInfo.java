@@ -52,6 +52,7 @@ public abstract class AbstractStorageInfo implements HardwareInfo {
             disk.setSerialNumber(safe.get("disk_" + i + "_serial"));
             disk.setSizeBytes(longOrNull(safe.get("disk_" + i + "_size_bytes")));
             disk.setType(safe.get("disk_" + i + "_type"));
+            disk.setInterfaceType(safe.get("disk_" + i + "_interface_type"));
             disk.setRemovable(HardwareInfoUtils.parseBoolean(
                     safe.get("disk_" + i + "_removable")));
             int partitionCount = safe.getInt("disk_" + i + "_partition_count", 0);

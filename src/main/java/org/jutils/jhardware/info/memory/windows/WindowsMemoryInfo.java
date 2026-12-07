@@ -95,8 +95,8 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
                 putValue(data, prefix + "size_bytes", module.get("Capacity"));
                 putValue(data, prefix + "speed_mhz", HardwareInfoUtils.firstNonBlank(
                         module.get("ConfiguredClockSpeed"), module.get("Speed")));
-                putValue(data, prefix + "type", memoryType(HardwareInfoUtils.firstNonBlank(
-                        module.get("SMBIOSMemoryType"), module.get("MemoryType"))));
+                putValue(data, prefix + "type", memoryType(
+                        module.get("SMBIOSMemoryType"), module.get("MemoryType")));
                 putValue(data, prefix + "manufacturer", module.get("Manufacturer"));
                 putValue(data, prefix + "part_number", module.get("PartNumber"));
             }
@@ -108,13 +108,42 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
         return data;
     }
 
-    private static String memoryType(String code) {
-        int value = HardwareInfoUtils.parseInt(code, -1);
-        switch (value) {
+    private static String memoryType(String smbiosCode, String cimCode) {
+        int smbios = HardwareInfoUtils.parseInt(smbiosCode, -1);
+        switch (smbios) {
+            case 18:
+                return "DDR";
+            case 19:
+                return "DDR2";
+            case 20:
+                return "DDR2 FB-DIMM";
+            case 24:
+                return "DDR3";
+            case 26:
+                return "DDR4";
+            case 27:
+                return "LPDDR";
+            case 28:
+                return "LPDDR2";
+            case 29:
+                return "LPDDR3";
+            case 30:
+                return "LPDDR4";
+            case 34:
+                return "DDR5";
+            case 35:
+                return "LPDDR5";
+            default:
+                break;
+        }
+        int cim = HardwareInfoUtils.parseInt(cimCode, -1);
+        switch (cim) {
             case 20:
                 return "DDR";
             case 21:
                 return "DDR2";
+            case 22:
+                return "DDR2 FB-DIMM";
             case 24:
                 return "DDR3";
             case 26:
@@ -122,7 +151,7 @@ public final class WindowsMemoryInfo extends AbstractMemoryInfo {
             case 34:
                 return "DDR5";
             default:
-                return code == null ? null : "Unknown";
+                return smbiosCode == null && cimCode == null ? null : "Unknown";
         }
     }
 

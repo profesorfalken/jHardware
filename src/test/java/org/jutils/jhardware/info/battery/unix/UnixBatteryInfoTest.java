@@ -15,6 +15,7 @@ package org.jutils.jhardware.info.battery.unix;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.jutils.jhardware.TestData;
 import org.jutils.jhardware.info.ParsedData;
+import org.jutils.jhardware.model.BatteryInfo;
 
 class UnixBatteryInfoTest {
 
@@ -56,6 +58,38 @@ class UnixBatteryInfoTest {
     }
 
     @Test
+    void computesPowerAndTimeFromCurrentWhenPowerNowIsMissing() throws Exception {
+        Path battery = Files.createDirectories(tempDir.resolve("BAT0"));
+        TestData.write(battery.resolve("status"), "Discharging\n");
+        TestData.write(battery.resolve("capacity"), "50\n");
+        TestData.write(battery.resolve("voltage_now"), "12000000\n");
+        TestData.write(battery.resolve("current_now"), "1000000\n");
+        TestData.write(battery.resolve("charge_now"), "2000000\n");
+
+        ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
+
+        assertEquals("12.0", data.get("power_draw_watts"));
+        assertEquals("7200", data.get("time_remaining_seconds"));
+    }
+
+    @Test
+    void buildsTheTypedBatteryModel() throws Exception {
+        Path battery = Files.createDirectories(tempDir.resolve("BAT0"));
+        TestData.write(battery.resolve("status"), "Full\n");
+        TestData.write(battery.resolve("capacity"), "100\n");
+        TestData.write(battery.resolve("energy_full_design"), "50000000\n");
+        TestData.write(battery.resolve("energy_full"), "45000000\n");
+
+        BatteryInfo info = new UnixBatteryInfo(tempDir).getInfo();
+
+        assertEquals(Boolean.TRUE, info.getPresent());
+        assertEquals(100, info.getChargePercent());
+        assertEquals(50.0, info.getDesignCapacityWh());
+        assertEquals(45.0, info.getFullChargeCapacityWh());
+        assertEquals(90, info.getHealthPercent());
+    }
+
+    @Test
     void noBatteryProducesWarning() {
         ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
 
@@ -68,7 +102,7 @@ class UnixBatteryInfoTest {
         ParsedData data = UnixBatteryInfo.parsePowerSupply(
                 tempDir.resolve("missing"));
 
-        assertEquals("false", data.get("present"));
+        assertNull(data.get("present"));
         assertTrue(data.warnings().stream()
                 .anyMatch(warning -> warning.contains("not available")));
     }

@@ -136,14 +136,29 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
         List<Map<String, String>> monitors = WmiSupport.list("root/wmi", "WmiMonitorID");
         List<Map<String, String>> params = WmiSupport.list("root/wmi",
                 "WmiMonitorBasicDisplayParams");
-        int count = Math.min(data.getInt("numOfDisplays", 0), monitors.size());
+        int displays = data.getInt("numOfDisplays", 0);
+        if (monitors.size() != displays) {
+            data.warn("Monitor identity is associated by index; WMI returned "
+                    + monitors.size() + " monitors for " + displays + " displays");
+        }
+        Map<String, Map<String, String>> paramsByInstance = new java.util.LinkedHashMap<>();
+        for (Map<String, String> param : params) {
+            if (param.get("InstanceName") != null) {
+                paramsByInstance.put(param.get("InstanceName"), param);
+            }
+        }
+        int count = Math.min(displays, monitors.size());
         for (int i = 0; i < count; i++) {
             Map<String, String> monitor = monitors.get(i);
             data.put("manufacturer_" + i, decodeIdArray(monitor.get("ManufacturerName")));
             data.put("model_" + i, decodeIdArray(monitor.get("UserFriendlyName")));
             data.put("serial_" + i, decodeIdArray(monitor.get("SerialNumberID")));
-            if (i < params.size()) {
-                Double diagonal = diagonal(params.get(i));
+            Map<String, String> param = paramsByInstance.get(monitor.get("InstanceName"));
+            if (param == null && i < params.size()) {
+                param = params.get(i);
+            }
+            if (param != null) {
+                Double diagonal = diagonal(param);
                 if (diagonal != null) {
                     data.put("diagonal_inches_" + i, String.valueOf(diagonal));
                 }

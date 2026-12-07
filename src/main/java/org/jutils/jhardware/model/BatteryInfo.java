@@ -43,8 +43,9 @@ public class BatteryInfo extends AbstractComponentInfo {
     }
 
     /**
-     * @return charging state such as {@code Charging}, {@code Discharging} or
-     *         {@code Full}
+     * @return platform-specific charging state. Linux usually returns the raw
+     *         sysfs value; Windows maps WMI codes to values such as
+     *         {@code Charging} or {@code Fully Charged}.
      */
     public String getStatus() {
         return status;
@@ -111,7 +112,9 @@ public class BatteryInfo extends AbstractComponentInfo {
         }
         if (designCapacityWh != null && fullChargeCapacityWh != null
                 && designCapacityWh > 0.0) {
-            return (int) Math.round(100.0 * fullChargeCapacityWh / designCapacityWh);
+            int percent = (int) Math.round(
+                    100.0 * fullChargeCapacityWh / designCapacityWh);
+            return Math.max(0, Math.min(100, percent));
         }
         return null;
     }

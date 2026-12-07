@@ -185,20 +185,23 @@ public final class HardwareInfoService {
         }
 
         CacheEntry entry = cache.get(type);
-        if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
+        if (entry != null && entry.generation == generation.get()
+                && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
             return entry.value;
         }
 
         Object lock = loadLocks.computeIfAbsent(type, key -> new Object());
         synchronized (lock) {
             entry = cache.get(type);
-            if (entry != null && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
+            if (entry != null && entry.generation == generation.get()
+                    && entry.isValid(nanoTime.getAsLong(), ttlNanos)) {
                 return entry.value;
             }
             long generationBeforeLoad = generation.get();
             ComponentInfo value = load(type);
             if (generation.get() == generationBeforeLoad) {
-                cache.put(type, new CacheEntry(value, nanoTime.getAsLong()));
+                cache.put(type, new CacheEntry(value, nanoTime.getAsLong(),
+                        generationBeforeLoad));
             }
             return value;
         }
@@ -213,6 +216,9 @@ public final class HardwareInfoService {
         Objects.requireNonNull(type, "type");
         generation.incrementAndGet();
         cache.remove(type);
+        if (type == InfoType.DISPLAY || type == InfoType.GRAPHICSCARD) {
+            org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
+        }
     }
 
     /**
@@ -221,6 +227,7 @@ public final class HardwareInfoService {
     public void invalidateAll() {
         generation.incrementAndGet();
         cache.clear();
+        org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
     }
 
     private ComponentInfo load(InfoType type) {
@@ -231,10 +238,12 @@ public final class HardwareInfoService {
 
         private final ComponentInfo value;
         private final long createdAtNanos;
+        private final long generation;
 
-        CacheEntry(ComponentInfo value, long createdAtNanos) {
+        CacheEntry(ComponentInfo value, long createdAtNanos, long generation) {
             this.value = value;
             this.createdAtNanos = createdAtNanos;
+            this.generation = generation;
         }
 
         boolean isValid(long nowNanos, long ttlNanos) {

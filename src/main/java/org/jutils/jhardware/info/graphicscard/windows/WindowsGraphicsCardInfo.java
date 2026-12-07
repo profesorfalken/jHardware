@@ -46,10 +46,13 @@ public class WindowsGraphicsCardInfo extends AbstractGraphicsCardInfo {
     protected ParsedData parseInfoData() {
         ParsedData data = ParsedData.empty();
         DirectXInfoLoader.Result directX = DirectXInfoLoader.get.getResult(runner);
+        List<Map<String, String>> controllers = WmiSupport.list(
+                WMIClass.WIN32_VIDEOCONTROLLER);
         if (!directX.displays().isEmpty()) {
             data.merge(parseDirectX(directX.displays()));
+            enrichFromWmi(data, controllers);
         } else {
-            data.merge(parseWmiVideoControllers());
+            data.merge(parseWmiVideoControllers(controllers));
         }
         data.addWarnings(directX.warnings());
 
@@ -104,31 +107,70 @@ public class WindowsGraphicsCardInfo extends AbstractGraphicsCardInfo {
         return data;
     }
 
-    private static ParsedData parseWmiVideoControllers() {
+    static ParsedData parseWmiVideoControllers(
+            List<Map<String, String>> controllers) {
         ParsedData data = ParsedData.empty();
-        List<Map<String, String>> controllers = WmiSupport.list(
-                WMIClass.WIN32_VIDEOCONTROLLER);
         int count = 0;
-        for (Map<String, String> controller : controllers) {
-            data.put("name_" + count, controller.get("Name"));
-            data.put("manufacturer_" + count, controller.get("AdapterCompatibility"));
-            data.put("chip_type_" + count, controller.get("VideoProcessor"));
-            data.put("dac_type_" + count, controller.get("AdapterDACType"));
-            data.put("device_type_" + count, "VideoController");
-            put(data, "vram_bytes_" + count, controller.get("AdapterRAM"));
-            put(data, "driver_version_" + count, controller.get("DriverVersion"));
-            String driverDate = controller.get("DriverDate");
-            if (driverDate != null) {
-                put(data, "driver_date_" + count,
-                        org.jutils.jhardware.util.WmiDateUtils.toIsoDateTime(driverDate));
+        if (controllers != null) {
+            for (Map<String, String> controller : controllers) {
+                data.put("name_" + count, controller.get("Name"));
+                data.put("manufacturer_" + count, controller.get("AdapterCompatibility"));
+                data.put("chip_type_" + count, controller.get("VideoProcessor"));
+                data.put("dac_type_" + count, controller.get("AdapterDACType"));
+                data.put("device_type_" + count, "VideoController");
+                copyController(data, count, controller);
+                count++;
             }
-            put(data, "pci_id_" + count, controller.get("PNPDeviceID"));
-            put(data, "current_mode_" + count, controller.get("VideoModeDescription"));
-            put(data, "status_" + count, controller.get("Status"));
-            count++;
         }
         data.put("numOfGraphicsCards", String.valueOf(count));
         return data;
+    }
+
+    static void enrichFromWmi(ParsedData data,
+            List<Map<String, String>> controllers) {
+        int count = data.getInt("numOfGraphicsCards", 0);
+        for (int i = 0; i < count; i++) {
+            Map<String, String> controller = controllerFor(data.get("name_" + i),
+                    controllers, i);
+            if (controller != null) {
+                copyController(data, i, controller);
+            }
+        }
+    }
+
+    private static Map<String, String> controllerFor(String name,
+            List<Map<String, String>> controllers, int index) {
+        if (controllers == null || controllers.isEmpty()) {
+            return null;
+        }
+        for (Map<String, String> controller : controllers) {
+            if (name != null && name.equals(controller.get("Name"))) {
+                return controller;
+            }
+        }
+        return index < controllers.size() ? controllers.get(index) : null;
+    }
+
+    private static void copyController(ParsedData data, int index,
+            Map<String, String> controller) {
+        Long vram = longOrNull(controller.get("AdapterRAM"));
+        if (vram != null && vram > 0L && vram < 4294967295L) {
+            data.put("vram_bytes_" + index, String.valueOf(vram));
+        }
+        put(data, "driver_version_" + index, controller.get("DriverVersion"));
+        String driverDate = controller.get("DriverDate");
+        if (driverDate != null) {
+            put(data, "driver_date_" + index,
+                    org.jutils.jhardware.util.WmiDateUtils.toIsoDateTime(driverDate));
+        }
+        put(data, "pci_id_" + index, controller.get("PNPDeviceID"));
+        put(data, "current_mode_" + index, controller.get("VideoModeDescription"));
+        put(data, "status_" + index, controller.get("Status"));
+    }
+
+    private static Long longOrNull(String value) {
+        long parsed = HardwareInfoUtils.parseLong(value, -1L);
+        return parsed < 0L ? null : parsed;
     }
     private static void put(ParsedData data, String key, String value) {
         if (value != null) {

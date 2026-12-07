@@ -18,6 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.jutils.jhardware.TestData;
@@ -49,6 +52,40 @@ class DirectXInfoLoaderTest {
         assertEquals("1920 x 1080 (32 bit) (60Hz)",
                 result.displays().get(0).get("CurrentMode"));
         assertTrue(result.warnings().isEmpty());
+    }
+
+    @AfterEach
+    void clearLoaderCache() {
+        DirectXInfoLoader.get.clearCache();
+    }
+
+    @Test
+    void retriesAfterAnEmptyDxDiagResult() throws Exception {
+        DirectXInfoLoader.get.clearCache();
+        AtomicInteger calls = new AtomicInteger();
+        FakeCommandRunner runner = new FakeCommandRunner(command -> {
+            if (calls.incrementAndGet() == 1) {
+                return FakeCommandRunner.result(command, -1, "", "failed");
+            }
+            Path output = Paths.get(command.get(command.size() - 1));
+            try {
+                TestData.write(output, String.join("\n",
+                        "<DxDiag><DisplayDevices><DisplayDevice>",
+                        "<CardName>Recovered GPU</CardName>",
+                        "</DisplayDevice></DisplayDevices></DxDiag>"));
+            } catch (Exception ex) {
+                throw new IllegalStateException(ex);
+            }
+            return FakeCommandRunner.result(command, 0, "", "");
+        });
+
+        DirectXInfoLoader.Result first = DirectXInfoLoader.get.getResult(runner);
+        DirectXInfoLoader.Result second = DirectXInfoLoader.get.getResult(runner);
+
+        assertTrue(first.displays().isEmpty());
+        assertEquals(1, second.displays().size());
+        assertEquals("Recovered GPU", second.displays().get(0).get("CardName"));
+        assertEquals(2, calls.get());
     }
 
     @Test

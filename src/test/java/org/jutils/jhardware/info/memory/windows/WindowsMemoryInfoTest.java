@@ -74,6 +74,17 @@ class WindowsMemoryInfoTest {
     }
 
     @Test
+    void mapsSmbiosMemoryTypes() {
+        ParsedData data = WindowsMemoryInfo.parseWmi(
+                TestData.map(), TestData.map(),
+                TestData.map("TotalPhysicalMemory", "1024"),
+                Arrays.asList(TestData.map("SMBIOSMemoryType", "18",
+                        "Capacity", "1024")));
+
+        assertEquals("DDR", data.get("module_0_type"));
+    }
+
+    @Test
     void fallsBackToTotalVisibleMemorySize() {
         ParsedData data = WindowsMemoryInfo.parseWmi(
                 TestData.map("TotalVisibleMemorySize", "33554432"),

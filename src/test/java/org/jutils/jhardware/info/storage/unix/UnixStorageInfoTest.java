@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.jutils.jhardware.TestData;
 import org.jutils.jhardware.info.ParsedData;
+import org.jutils.jhardware.model.StorageInfo;
 
 class UnixStorageInfoTest {
 
@@ -63,6 +64,27 @@ class UnixStorageInfoTest {
     }
 
     @Test
+    void buildsTheTypedStorageModel() throws Exception {
+        Path disk = Files.createDirectories(tempDir.resolve("sda"));
+        Files.createDirectories(disk.resolve("device"));
+        Files.createDirectories(disk.resolve("queue"));
+        TestData.write(disk.resolve("size"), "1000\n");
+        TestData.write(disk.resolve("queue/rotational"), "0\n");
+        Path partition = Files.createDirectories(disk.resolve("sda1"));
+        TestData.write(partition.resolve("size"), "500\n");
+        TestData.write(partition.resolve("partition"), "1\n");
+        Path mounts = tempDir.resolve("mounts");
+        TestData.write(mounts, "/dev/sda1 / ext4 rw 0 0\n");
+
+        StorageInfo info = new UnixStorageInfo(tempDir, mounts, tempDir).getInfo();
+
+        assertEquals(1, info.getDisks().size());
+        assertEquals("SSD", info.getDisks().get(0).getType());
+        assertEquals("sda1", info.getDisks().get(0).getPartitions().get(0).getName());
+        assertEquals("/", info.getDisks().get(0).getPartitions().get(0).getMountPoint());
+    }
+
+    @Test
     void noDisksProducesWarning() throws Exception {
         Path mounts = tempDir.resolve("mounts");
         Files.write(mounts, new byte[0]);
@@ -71,6 +93,36 @@ class UnixStorageInfoTest {
 
         assertEquals("0", data.get("disk_count"));
         assertFalse(data.warnings().isEmpty());
+    }
+
+    @Test
+    void resolvesLvmMountsThroughSlaves() throws Exception {
+        Path block = tempDir.resolve("block");
+        Path disk = Files.createDirectories(block.resolve("nvme0n1"));
+        Files.createDirectories(disk.resolve("device"));
+        Files.createDirectories(disk.resolve("queue"));
+        TestData.write(disk.resolve("device/model"), "NVMe Disk\n");
+        TestData.write(disk.resolve("size"), "100000000\n");
+        TestData.write(disk.resolve("removable"), "0\n");
+        TestData.write(disk.resolve("queue/rotational"), "0\n");
+        Path partition = Files.createDirectories(disk.resolve("nvme0n1p2"));
+        TestData.write(partition.resolve("size"), "50000000\n");
+        TestData.write(partition.resolve("partition"), "2\n");
+
+        Path dm = Files.createDirectories(block.resolve("dm-0"));
+        Files.createDirectories(dm.resolve("slaves/nvme0n1p2"));
+        Path sysDev = Files.createDirectories(tempDir.resolve("sys/dev/block"));
+        Files.createSymbolicLink(sysDev.resolve("253:0"), dm);
+        Path mountInfo = tempDir.resolve("mountinfo");
+        TestData.write(mountInfo,
+                "36 35 253:0 / / btrfs rw,relatime - btrfs /dev/mapper/root rw,relatime\n");
+
+        ParsedData data = UnixStorageInfo.parseBlockDevices(block, mountInfo, sysDev);
+
+        assertEquals("1", data.get("disk_count"));
+        assertEquals("1", data.get("disk_0_partition_count"));
+        assertEquals("btrfs", data.get("disk_0_partition_0_filesystem"));
+        assertEquals("/", data.get("disk_0_partition_0_mount_point"));
     }
 
     @Test

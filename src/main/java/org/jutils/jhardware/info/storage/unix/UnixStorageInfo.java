@@ -21,7 +21,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -30,41 +29,56 @@ import org.jutils.jhardware.info.storage.AbstractStorageInfo;
 import org.jutils.jhardware.util.HardwareInfoUtils;
 
 /**
- * Storage information from Linux sysfs.
+ * Storage information from Linux sysfs and mountinfo.
  */
 public final class UnixStorageInfo extends AbstractStorageInfo {
 
     private static final Path DEFAULT_BLOCK_ROOT = Paths.get("/sys/block");
-    private static final Path DEFAULT_MOUNTS = Paths.get("/proc/mounts");
+    private static final Path DEFAULT_MOUNTINFO = Paths.get("/proc/self/mountinfo");
+    private static final Path DEFAULT_SYS_DEV_BLOCK = Paths.get("/sys/dev/block");
 
     private final Path blockRoot;
-    private final Path mountsPath;
+    private final Path mountInfoPath;
+    private final Path sysDevBlock;
 
     public UnixStorageInfo() {
-        this(DEFAULT_BLOCK_ROOT, DEFAULT_MOUNTS);
+        this(DEFAULT_BLOCK_ROOT, DEFAULT_MOUNTINFO, DEFAULT_SYS_DEV_BLOCK);
     }
 
-    UnixStorageInfo(Path blockRoot, Path mountsPath) {
+    UnixStorageInfo(Path blockRoot, Path mountInfoPath) {
+        this(blockRoot, mountInfoPath, DEFAULT_SYS_DEV_BLOCK);
+    }
+
+    UnixStorageInfo(Path blockRoot, Path mountInfoPath, Path sysDevBlock) {
         this.blockRoot = blockRoot == null ? DEFAULT_BLOCK_ROOT : blockRoot;
-        this.mountsPath = mountsPath == null ? DEFAULT_MOUNTS : mountsPath;
+        this.mountInfoPath = mountInfoPath == null
+                ? DEFAULT_MOUNTINFO : mountInfoPath;
+        this.sysDevBlock = sysDevBlock == null
+                ? DEFAULT_SYS_DEV_BLOCK : sysDevBlock;
     }
 
     @Override
     protected ParsedData parseInfoData() {
-        return parseBlockDevices(blockRoot, mountsPath);
+        return parseBlockDevices(blockRoot, mountInfoPath, sysDevBlock);
+    }
+
+    static ParsedData parseBlockDevices(Path blockRoot, Path mountsPath) {
+        return parseBlockDevices(blockRoot, mountsPath, DEFAULT_SYS_DEV_BLOCK);
     }
 
     /**
-     * @param blockRoot  sysfs block directory
-     * @param mountsPath mount table
+     * @param blockRoot    sysfs block directory
+     * @param mountsPath   mountinfo/mount table
+     * @param sysDevBlock  sysfs device-by-major-minor directory
      * @return parsed storage data
      */
-    static ParsedData parseBlockDevices(Path blockRoot, Path mountsPath) {
+    static ParsedData parseBlockDevices(Path blockRoot, Path mountsPath,
+            Path sysDevBlock) {
         ParsedData data = ParsedData.empty();
         if (blockRoot == null || !Files.isDirectory(blockRoot)) {
             return data.warn("The block-device sysfs directory is not available");
         }
-        Map<String, Mount> mounts = mounts(mountsPath);
+        Map<String, List<Mount>> mounts = mounts(mountsPath, sysDevBlock, blockRoot);
         List<Path> disks;
         try (Stream<Path> paths = Files.list(blockRoot)) {
             disks = paths.filter(Files::isDirectory)
@@ -93,7 +107,9 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
             if (removable != null) {
                 data.put(prefix + "removable", String.valueOf(removable));
             }
-            data.put(prefix + "type", type(name, read(disk.resolve("queue/rotational"))));
+            String rotational = read(disk.resolve("queue/rotational"));
+            data.put(prefix + "type", type(name, rotational, removable));
+            put(data, prefix + "interface_type", interfaceType(name));
 
             List<Path> partitions;
             try (Stream<Path> paths = Files.list(disk)) {
@@ -105,7 +121,10 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                 partitions = new ArrayList<>();
                 data.warn("Could not list partitions for " + name);
             }
-            data.put(prefix + "partition_count", String.valueOf(partitions.size()));
+            Mount wholeDiskMount = partitions.isEmpty()
+                    ? chooseMount(mounts.get(name)) : null;
+            data.put(prefix + "partition_count", String.valueOf(
+                    partitions.size() + (wholeDiskMount == null ? 0 : 1)));
             int partitionIndex = 0;
             for (Path partition : partitions) {
                 String partitionName = HardwareInfoUtils.fileName(partition);
@@ -116,7 +135,7 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                     data.put(partitionPrefix + "size_bytes",
                             String.valueOf(partitionSize));
                 }
-                Mount mount = mounts.get(partitionName);
+                Mount mount = chooseMount(mounts.get(partitionName));
                 if (mount != null) {
                     data.put(partitionPrefix + "filesystem", mount.filesystem);
                     data.put(partitionPrefix + "mount_point", mount.mountPoint);
@@ -126,6 +145,19 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                     }
                 }
                 partitionIndex++;
+            }
+            if (wholeDiskMount != null) {
+                String partitionPrefix = prefix + "partition_" + partitionIndex + "_";
+                data.put(partitionPrefix + "name", name);
+                if (size != null) {
+                    data.put(partitionPrefix + "size_bytes", String.valueOf(size));
+                }
+                data.put(partitionPrefix + "filesystem", wholeDiskMount.filesystem);
+                data.put(partitionPrefix + "mount_point", wholeDiskMount.mountPoint);
+                Long free = freeBytes(wholeDiskMount.mountPoint);
+                if (free != null) {
+                    data.put(partitionPrefix + "free_bytes", String.valueOf(free));
+                }
             }
             count++;
         }
@@ -155,7 +187,13 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                 && Files.exists(path.resolve("partition"));
     }
 
-    private static String type(String name, String rotational) {
+    private static String type(String name, String rotational, Boolean removable) {
+        if (name.startsWith("sr")) {
+            return "Optical";
+        }
+        if (Boolean.TRUE.equals(removable)) {
+            return "Removable";
+        }
         if (name.startsWith("nvme")) {
             return "NVMe";
         }
@@ -168,22 +206,112 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
         return "Unknown";
     }
 
+    private static String interfaceType(String name) {
+        if (name.startsWith("nvme")) {
+            return "NVMe";
+        }
+        if (name.startsWith("mmc")) {
+            return "MMC";
+        }
+        if (name.startsWith("sr")) {
+            return "Optical";
+        }
+        return null;
+    }
+
     private static Long sectorsToBytes(String raw) {
         Long sectors = longOrNull(raw);
         return sectors == null ? null : sectors * 512L;
     }
 
-    private static Map<String, Mount> mounts(Path mountsPath) {
-        Map<String, Mount> mounts = new LinkedHashMap<>();
+    private static Map<String, List<Mount>> mounts(Path mountInfoPath,
+            Path sysDevBlock, Path blockRoot) {
+        Map<String, List<Mount>> mounts = new LinkedHashMap<>();
         for (String line : HardwareInfoUtils.readLines(
-                mountsPath == null ? null : mountsPath.toString())) {
-            String[] parts = line.trim().split("\\s+");
-            if (parts.length >= 3 && parts[0].startsWith("/dev/")) {
-                mounts.put(HardwareInfoUtils.fileName(Paths.get(parts[0])),
-                        new Mount(parts[1], parts[2]));
+                mountInfoPath == null ? null : mountInfoPath.toString())) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            int separator = trimmed.indexOf(" - ");
+            if (separator > 0) {
+                String[] fields = trimmed.substring(0, separator).trim().split("\\s+");
+                String[] after = trimmed.substring(separator + 3).trim().split("\\s+");
+                if (fields.length < 5 || after.length < 2) {
+                    continue;
+                }
+                String majorMinor = fields[2];
+                String mountPoint = fields[4];
+                String filesystem = after[0];
+                String source = after[1];
+                Mount mount = new Mount(mountPoint, filesystem);
+                addMount(mounts, source, mount);
+                String resolved = resolvedDeviceName(sysDevBlock, majorMinor);
+                if (resolved != null) {
+                    addMount(mounts, resolved, mount);
+                    for (String slave : slaves(blockRoot, resolved)) {
+                        addMount(mounts, slave, mount);
+                    }
+                }
+            } else {
+                String[] fields = trimmed.split("\\s+");
+                if (fields.length >= 3 && fields[0].startsWith("/dev/")) {
+                    addMount(mounts, fields[0], new Mount(fields[1], fields[2]));
+                }
             }
         }
         return mounts;
+    }
+
+    private static void addMount(Map<String, List<Mount>> mounts, String device,
+            Mount mount) {
+        if (device == null || device.trim().isEmpty()) {
+            return;
+        }
+        String name = device.startsWith("/dev/")
+                ? HardwareInfoUtils.fileName(Paths.get(device)) : device;
+        mounts.computeIfAbsent(name, key -> new ArrayList<>()).add(mount);
+    }
+
+    private static String resolvedDeviceName(Path sysDevBlock, String majorMinor) {
+        if (sysDevBlock == null || majorMinor == null) {
+            return null;
+        }
+        try {
+            Path resolved = sysDevBlock.resolve(majorMinor).toRealPath();
+            return HardwareInfoUtils.fileName(resolved);
+        } catch (IOException | SecurityException ex) {
+            return null;
+        }
+    }
+
+    private static List<String> slaves(Path blockRoot, String device) {
+        List<String> slaves = new ArrayList<>();
+        if (blockRoot == null || device == null) {
+            return slaves;
+        }
+        Path directory = blockRoot.resolve(device).resolve("slaves");
+        if (!Files.isDirectory(directory)) {
+            return slaves;
+        }
+        try (Stream<Path> paths = Files.list(directory)) {
+            paths.map(HardwareInfoUtils::fileName).forEach(slaves::add);
+        } catch (IOException | SecurityException ex) {
+            // No slaves available.
+        }
+        return slaves;
+    }
+
+    private static Mount chooseMount(List<Mount> candidates) {
+        if (candidates == null || candidates.isEmpty()) {
+            return null;
+        }
+        for (Mount mount : candidates) {
+            if ("/".equals(mount.mountPoint)) {
+                return mount;
+            }
+        }
+        return candidates.get(0);
     }
 
     private static Long freeBytes(String mountPoint) {

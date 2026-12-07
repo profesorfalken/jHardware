@@ -78,6 +78,54 @@ class UnixDisplayInfoTest {
     }
 
     @Test
+    void enrichesXrandrDisplaysWithEdidWithoutChangingTheirNames() throws Exception {
+        Path connector = Files.createDirectories(tempDir.resolve("card0-eDP-1"));
+        TestData.write(connector.resolve("status"), "connected\n");
+        TestData.write(connector.resolve("modes"), "1920x1080\n");
+        Files.write(connector.resolve("edid"), edid());
+
+        UnixDisplayInfo provider = new UnixDisplayInfo(
+                FakeCommandRunner.success(XRANDR), tempDir);
+        Display display = provider.getInfo().getDisplayDevices().get(0);
+
+        assertEquals("eDP-1", display.getName());
+        assertEquals("DEL", display.getManufacturer());
+        assertEquals("1234", display.getModel());
+    }
+
+    private static byte[] edid() {
+        byte[] edid = new byte[128];
+        edid[0] = 0x00;
+        for (int i = 1; i <= 6; i++) {
+            edid[i] = (byte) 0xff;
+        }
+        edid[8] = 0x10;
+        edid[9] = (byte) 0xac;
+        edid[10] = 0x34;
+        edid[11] = 0x12;
+        edid[21] = 30;
+        edid[22] = 20;
+        descriptor(edid, 54, 0xfc, "Test Monitor");
+        return edid;
+    }
+
+    private static void descriptor(byte[] edid, int offset, int type, String text) {
+        for (int i = 0; i < 18; i++) {
+            edid[offset + i] = ' ';
+        }
+        edid[offset] = 0x00;
+        edid[offset + 1] = 0x00;
+        edid[offset + 2] = 0x00;
+        edid[offset + 3] = (byte) type;
+        edid[offset + 4] = 0x00;
+        byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        for (int i = 0; i < bytes.length && i < 13; i++) {
+            edid[offset + 5 + i] = bytes[i];
+        }
+        edid[offset + 5 + Math.min(bytes.length, 12)] = '\n';
+    }
+
+    @Test
     void fallsBackToDrmWhenXrandrIsMissing() {
         UnixDisplayInfo provider = new UnixDisplayInfo(
                 FakeCommandRunner.failure("xrandr missing"), tempDir);

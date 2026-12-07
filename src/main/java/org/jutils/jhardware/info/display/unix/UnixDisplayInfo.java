@@ -70,7 +70,9 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         if (result.isSuccess() && !result.stdout().trim().isEmpty()) {
             ParsedData parsed = parseXrandr(result.stdout());
             if (parsed.getInt("numOfDisplays", 0) > 0) {
-                return parsed;
+                data.merge(parsed);
+                enrichFromDrm(data, parseDrm(drmRoot));
+                return data;
             }
             data.warn("xrandr did not report any connected display");
         } else {
@@ -172,6 +174,36 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         return data;
     }
 
+    private static void enrichFromDrm(ParsedData data, ParsedData drm) {
+        int displays = data.getInt("numOfDisplays", 0);
+        int drmDisplays = drm.getInt("numOfDisplays", 0);
+        for (int i = 0; i < displays; i++) {
+            String connector = data.get("connector_" + i);
+            if (connector == null) {
+                continue;
+            }
+            for (int j = 0; j < drmDisplays; j++) {
+                if (!connector.equals(drm.get("connector_" + j))) {
+                    continue;
+                }
+                copy(drm, data, "manufacturer_", j, i);
+                copy(drm, data, "model_", j, i);
+                copy(drm, data, "serial_", j, i);
+                copy(drm, data, "diagonal_inches_", j, i);
+                copy(drm, data, "brightness_percent_", j, i);
+                break;
+            }
+        }
+    }
+
+    private static void copy(ParsedData source, ParsedData target, String key,
+            int sourceIndex, int targetIndex) {
+        String value = source.get(key + sourceIndex);
+        if (value != null) {
+            target.put(key + targetIndex, value);
+        }
+    }
+
     /**
      * Parses connected DRM connectors.
      *
@@ -206,7 +238,7 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
                     .readLines(connector.resolve("modes").toString());
             data.put("name_" + count, name);
             data.put("connector_" + count, name);
-            Integer brightness = brightnessPercent();
+            Integer brightness = brightnessPercent(name);
             if (brightness != null) {
                 data.put("brightness_percent_" + count, String.valueOf(brightness));
             }
@@ -218,9 +250,6 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
                 if (edid.diagonalInches() != null) {
                     data.put("diagonal_inches_" + count,
                             String.valueOf(edid.diagonalInches()));
-                }
-                if (edid.name() != null) {
-                    data.put("name_" + count, edid.name());
                 }
             }
             if (!modes.isEmpty()) {
@@ -250,7 +279,11 @@ public final class UnixDisplayInfo extends AbstractDisplayInfo {
         }
     }
 
-    private static Integer brightnessPercent() {
+    private static Integer brightnessPercent(String connector) {
+        if (connector == null || !(connector.startsWith("eDP")
+                || connector.startsWith("LVDS") || connector.startsWith("DSI"))) {
+            return null;
+        }
         Path backlight = Paths.get("/sys/class/backlight");
         if (!Files.isDirectory(backlight)) {
             return null;

@@ -45,6 +45,21 @@ class WindowsBatteryInfoTest {
     }
 
     @Test
+    void mapsRunTimeAndRejectsZeroCapacities() {
+        ParsedData data = WindowsBatteryInfo.parseWmi(
+                TestData.map("EstimatedChargeRemaining", "50",
+                        "BatteryStatus", "1",
+                        "DesignCapacity", "0",
+                        "FullChargeCapacity", "0",
+                        "EstimatedRunTime", "120"),
+                TestData.map(), TestData.map());
+
+        assertNull(data.get("design_capacity_wh"));
+        assertNull(data.get("full_charge_capacity_wh"));
+        assertEquals("7200", data.get("time_remaining_seconds"));
+    }
+
+    @Test
     void emptyBatteryProducesEmptyData() {
         ParsedData data = WindowsBatteryInfo.parseWmi(
                 TestData.map(), TestData.map(), TestData.map());

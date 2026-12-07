@@ -83,7 +83,8 @@ public class ProcessorInfo extends AbstractComponentInfo {
     }
 
     /**
-     * @return current clock speed in MHz, as reported by the platform
+     * @return clock speed in MHz; Linux usually reports the current frequency,
+     *         Windows reports the maximum clock speed
      */
     public String getMhz() {
         return mhz;
@@ -188,7 +189,9 @@ public class ProcessorInfo extends AbstractComponentInfo {
     }
 
     /**
-     * @return whether hardware virtualization is exposed, or {@code null}
+     * @return whether hardware virtualization is available. On Linux this is
+     *         CPU capability ({@code vmx}/{@code svm}); on Windows it reflects
+     *         firmware/WMI state. Platform-specific, may be {@code null}.
      */
     public Boolean getVirtualization() {
         return virtualization;

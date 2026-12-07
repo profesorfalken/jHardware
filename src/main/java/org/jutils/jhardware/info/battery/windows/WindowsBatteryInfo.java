@@ -34,8 +34,15 @@ public final class WindowsBatteryInfo extends AbstractBatteryInfo {
                 "root/wmi", "BatteryCycleCount");
         ParsedData data = parseWmi(battery, full, cycles);
         if (battery.isEmpty()) {
-            data.put("present", "false");
-            data.warn("WMI class Win32_Battery returned no data");
+            Map<String, String> computer = WmiSupport.object(
+                    WMIClass.WIN32_COMPUTERSYSTEM);
+            if ("2".equals(computer.get("PCSystemType"))) {
+                data.warn("Win32_Battery returned no data on a mobile system; "
+                        + "the battery state is unknown");
+            } else {
+                data.put("present", "false");
+                data.warn("No battery was reported by WMI");
+            }
         }
         return data;
     }
@@ -57,11 +64,11 @@ public final class WindowsBatteryInfo extends AbstractBatteryInfo {
         put(data, "charge_percent", battery.get("EstimatedChargeRemaining"));
         put(data, "cycle_count", cycles == null ? null : cycles.get("CycleCount"));
 
-        Long designMwh = longOrNull(battery.get("DesignCapacity"));
-        Long fullMwh = longOrNull(full == null ? null
+        Long designMwh = positiveOrNull(battery.get("DesignCapacity"));
+        Long fullMwh = positiveOrNull(full == null ? null
                 : full.get("FullChargedCapacity"));
         if (fullMwh == null) {
-            fullMwh = longOrNull(battery.get("FullChargeCapacity"));
+            fullMwh = positiveOrNull(battery.get("FullChargeCapacity"));
         }
         if (designMwh != null) {
             data.put("design_capacity_wh", String.valueOf(designMwh / 1000.0));
@@ -74,9 +81,15 @@ public final class WindowsBatteryInfo extends AbstractBatteryInfo {
                     Math.round(100.0 * fullMwh / designMwh)));
         }
 
-        Long voltageMv = longOrNull(battery.get("Voltage"));
+        Long voltageMv = positiveOrNull(battery.get("Voltage"));
         if (voltageMv != null) {
             data.put("voltage_volts", String.valueOf(voltageMv / 1000.0));
+        }
+        Long estimatedMinutes = longOrNull(battery.get("EstimatedRunTime"));
+        if (estimatedMinutes != null && estimatedMinutes > 0L
+                && estimatedMinutes < 1000000L) {
+            data.put("time_remaining_seconds",
+                    String.valueOf(estimatedMinutes * 60L));
         }
         return data;
     }
@@ -112,6 +125,11 @@ public final class WindowsBatteryInfo extends AbstractBatteryInfo {
     private static Long longOrNull(String value) {
         long parsed = HardwareInfoUtils.parseLong(value, -1L);
         return parsed < 0L ? null : parsed;
+    }
+
+    private static Long positiveOrNull(String value) {
+        Long parsed = longOrNull(value);
+        return parsed == null || parsed <= 0L ? null : parsed;
     }
 
     private static void put(ParsedData data, String key, String value) {

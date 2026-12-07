@@ -65,7 +65,8 @@ public class Display implements Serializable {
     }
 
     /**
-     * @return supported modes in {@code WIDTHxHEIGHT@REFRESH} form; never
+     * @return supported modes in {@code WIDTHxHEIGHT@REFRESH} form when a
+     *         refresh rate is available, otherwise {@code WIDTHxHEIGHT}; never
      *         {@code null}
      */
     public String[] getSupportedResolutions() {
@@ -89,6 +90,10 @@ public class Display implements Serializable {
         this.manufacturer = manufacturer;
     }
 
+    /**
+     * @return platform-specific model: EDID product code on Linux, friendly
+     *         monitor name on Windows
+     */
     public String getModel() {
         return model;
     }

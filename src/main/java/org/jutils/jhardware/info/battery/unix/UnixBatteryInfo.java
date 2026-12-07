@@ -55,8 +55,7 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
     static ParsedData parsePowerSupply(Path root) {
         ParsedData data = ParsedData.empty();
         if (root == null || !Files.isDirectory(root)) {
-            return data.warn("The power-supply sysfs directory is not available")
-                    .put("present", "false");
+            return data.warn("The power-supply sysfs directory is not available");
         }
         List<Path> batteries;
         try (Stream<Path> paths = Files.list(root)) {
@@ -66,8 +65,7 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
                     .sorted()
                     .collect(Collectors.toList());
         } catch (IOException | SecurityException ex) {
-            return data.warn("Could not list power supplies: " + ex.getMessage())
-                    .put("present", "false");
+            return data.warn("Could not list power supplies: " + ex.getMessage());
         }
         if (batteries.isEmpty()) {
             return data.put("present", "false")
@@ -85,6 +83,12 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
             data.put("voltage_volts", String.valueOf(voltage));
         }
         Double power = microToUnit(read(battery, "power_now"), 1000000.0);
+        if (power == null) {
+            Double current = microToUnit(read(battery, "current_now"), 1000000.0);
+            if (current != null && voltage != null) {
+                power = current * voltage;
+            }
+        }
         if (power != null) {
             data.put("power_draw_watts", String.valueOf(power));
         }
@@ -104,7 +108,13 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
                     Math.round(100.0 * fullWh / designWh)));
         }
 
-        put(data, "time_remaining_seconds", read(battery, "time_to_empty_now"));
+        Long timeRemaining = longOrNull(read(battery, "time_to_empty_now"));
+        if (timeRemaining == null) {
+            timeRemaining = timeRemaining(battery, power, voltage);
+        }
+        if (timeRemaining != null && timeRemaining > 0L) {
+            data.put("time_remaining_seconds", String.valueOf(timeRemaining));
+        }
         if (data.get("status") == null) {
             data.warn("Battery status was not reported by sysfs");
         }
@@ -117,17 +127,31 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
 
     private static Double microToUnit(String raw, double divisor) {
         Long value = longOrNull(raw);
-        return value == null ? null : value / divisor;
+        return value == null || value <= 0L ? null : value / divisor;
+    }
+
+    private static Long timeRemaining(Path battery, Double power, Double voltage) {
+        Long energyNow = longOrNull(read(battery, "energy_now"));
+        if (energyNow != null && energyNow > 0L && power != null && power > 0.0) {
+            return Math.round(energyNow / 1000000.0 / power * 3600.0);
+        }
+        Long chargeNow = longOrNull(read(battery, "charge_now"));
+        Long current = longOrNull(read(battery, "current_now"));
+        if (chargeNow != null && chargeNow > 0L
+                && current != null && current > 0L) {
+            return Math.round(chargeNow / (double) current * 3600.0);
+        }
+        return null;
     }
 
     private static Double energyWh(String energyMicroWh, String chargeMicroAh,
             Double voltage) {
         Long energy = longOrNull(energyMicroWh);
-        if (energy != null) {
+        if (energy != null && energy > 0L) {
             return energy / 1000000.0;
         }
         Long charge = longOrNull(chargeMicroAh);
-        if (charge != null && voltage != null) {
+        if (charge != null && charge > 0L && voltage != null) {
             return charge * voltage / 1000000.0;
         }
         return null;

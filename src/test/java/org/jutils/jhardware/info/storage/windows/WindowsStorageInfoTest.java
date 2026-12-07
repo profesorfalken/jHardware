@@ -51,6 +51,41 @@ class WindowsStorageInfoTest {
     }
 
     @Test
+    void usesPhysicalDiskMediaAndLogicalVolumeData() {
+        ParsedData data = WindowsStorageInfo.parseWmi(
+                Arrays.asList(TestData.map(
+                        "Index", "0",
+                        "Model", "WD_BLACK SN850X",
+                        "Size", "1000000000000",
+                        "MediaType", "Fixed hard disk media",
+                        "InterfaceType", "SCSI")),
+                Arrays.asList(TestData.map(
+                        "DiskIndex", "0",
+                        "DeviceID", "Disk #0, Partition #0",
+                        "Name", "Disk #0, Partition #0",
+                        "Size", "500000000000")),
+                Arrays.asList(TestData.map(
+                        "DeviceId", "0",
+                        "MediaType", "4",
+                        "BusType", "17",
+                        "FriendlyName", "WD_BLACK SN850X")),
+                Arrays.asList(TestData.map(
+                        "Antecedent", "Win32_DiskPartition.DeviceID=\"Disk #0, Partition #0\"",
+                        "Dependent", "Win32_LogicalDisk.DeviceID=\"C:\"")),
+                Arrays.asList(TestData.map(
+                        "DeviceID", "C:",
+                        "FileSystem", "NTFS",
+                        "FreeSpace", "100000000000")));
+
+        assertEquals("NVMe", data.get("disk_0_type"));
+        assertEquals("NVMe", data.get("disk_0_interface_type"));
+        assertEquals("false", data.get("disk_0_removable"));
+        assertEquals("NTFS", data.get("disk_0_partition_0_filesystem"));
+        assertEquals("C:", data.get("disk_0_partition_0_mount_point"));
+        assertEquals("100000000000", data.get("disk_0_partition_0_free_bytes"));
+    }
+
+    @Test
     void emptyDriveListProducesEmptyData() {
         ParsedData data = WindowsStorageInfo.parseWmi(
                 Arrays.asList(), Arrays.asList());

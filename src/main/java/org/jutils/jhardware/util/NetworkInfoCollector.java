@@ -179,6 +179,10 @@ public final class NetworkInfoCollector {
                     .resolve(networkInterface.getName()).resolve("bridge"))) {
                 return "bridge";
             }
+            String virtual = virtualType(networkInterface.getName());
+            if (virtual != null) {
+                return virtual;
+            }
             if (networkInterface.isPointToPoint()) {
                 return "point-to-point";
             }
@@ -189,6 +193,15 @@ public final class NetworkInfoCollector {
             // Fall through to the generic type.
         }
         return "ethernet";
+    }
+
+    static String virtualType(String name) {
+        if (name != null && (name.startsWith("veth") || name.startsWith("tun")
+                || name.startsWith("tap") || name.startsWith("virbr")
+                || name.startsWith("docker") || name.startsWith("br-"))) {
+            return "virtual";
+        }
+        return null;
     }
 
     private static String formatMac(NetworkInterface networkInterface) {

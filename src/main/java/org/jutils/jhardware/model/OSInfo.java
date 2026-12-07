@@ -80,6 +80,10 @@ public class OSInfo extends AbstractComponentInfo {
         this.buildNumber = buildNumber;
     }
 
+    /**
+     * @return platform-specific architecture string (for example {@code amd64}
+     *         on Linux or {@code 64-bit} on Windows)
+     */
     public String getArchitecture() {
         return architecture;
     }
@@ -115,6 +119,10 @@ public class OSInfo extends AbstractComponentInfo {
         this.hostname = hostname;
     }
 
+    /**
+     * @return platform-specific locale string (for example {@code en-US} on
+     *         Linux or a Windows LCID such as {@code 0409})
+     */
     public String getLocale() {
         return locale;
     }

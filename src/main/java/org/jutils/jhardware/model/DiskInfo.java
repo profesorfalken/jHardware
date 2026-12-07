@@ -30,6 +30,7 @@ public class DiskInfo implements Serializable {
     private String serialNumber;
     private Long sizeBytes;
     private String type;
+    private String interfaceType;
     private Boolean removable;
     private ArrayList<PartitionInfo> partitions = new ArrayList<>();
 
@@ -69,8 +70,8 @@ public class DiskInfo implements Serializable {
     }
 
     /**
-     * @return {@code SSD}, {@code HDD}, {@code NVMe}, {@code Optical} or
-     *         {@code Unknown}
+     * @return {@code SSD}, {@code HDD}, {@code NVMe}, {@code SCM}, {@code Optical},
+     *         {@code Removable} or {@code Unknown}
      */
     public String getType() {
         return type;
@@ -78,6 +79,18 @@ public class DiskInfo implements Serializable {
 
     public void setType(String type) {
         this.type = type;
+    }
+
+    /**
+     * @return bus/interface such as {@code NVMe}, {@code SATA}, {@code USB} or
+     *         {@code SCSI}, when known
+     */
+    public String getInterfaceType() {
+        return interfaceType;
+    }
+
+    public void setInterfaceType(String interfaceType) {
+        this.interfaceType = interfaceType;
     }
 
     public Boolean getRemovable() {
