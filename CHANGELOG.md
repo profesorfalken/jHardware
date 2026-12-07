@@ -36,7 +36,8 @@ is additive and source/binary compatible with 1.1.0.
 - `InfoType.BATTERY` and `InfoType.STORAGE`, plus factory, service, facade and
   snapshot support for the new components.
 - Tests for the new models, parsers, EDID, battery, storage and serialization;
-  the suite now contains 176 tests.
+  176 platform-independent tests plus three Windows CI smoke tests for real WMI,
+  storage, battery and snapshot behavior.
 
 ### Changed
 
