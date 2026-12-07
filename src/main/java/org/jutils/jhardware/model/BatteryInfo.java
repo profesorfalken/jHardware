@@ -95,6 +95,10 @@ public class BatteryInfo extends AbstractComponentInfo {
         this.voltageVolts = voltageVolts;
     }
 
+    /**
+     * @return power draw in watts when the platform exposes it (Linux sysfs);
+     *         may be {@code null} on Windows
+     */
     public Double getPowerDrawWatts() {
         return powerDrawWatts;
     }

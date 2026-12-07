@@ -4,7 +4,7 @@ All notable changes to jHardware are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.0] - 2026-12-06
+## [1.2.0] - 2026-12-07
 
 Hardware inventory release. Java 8 remains the minimum; the public/protected API
 is additive and source/binary compatible with 1.1.0.
@@ -13,24 +13,30 @@ is additive and source/binary compatible with 1.1.0.
 
 - CPU inventory: physical/logical cores, socket, L2/L3 cache bytes, feature flags
   and virtualization state.
-- Memory inventory: swap, buffers, cached memory and memory modules.
-- BIOS inventory: SMBIOS version, firmware type and Secure Boot state when
-  available.
+- Memory inventory: swap, buffers, cached memory and Windows memory modules.
+- BIOS inventory: SMBIOS version (Windows), firmware type and Secure Boot state
+  when available.
 - Motherboard inventory: serial number, asset tag, chassis type and system UUID.
-- OS inventory: build number, architecture, install date, uptime, hostname and
-  locale.
-- Network inventory: speed, MTU, state, gateway, errors and dropped packets.
+- OS inventory: build number, architecture, install date (Windows), uptime,
+  hostname and locale.
+- Network inventory: speed, MTU, state, gateway, errors and dropped packets
+  (Linux; Windows keeps a counters warning).
 - Display inventory: manufacturer/model/serial EDID fields, diagonal size,
-  connector, primary flag and brightness.
-- Graphics-card inventory: VRAM, driver version/date, PCI id, current mode and
-  status.
-- `BatteryInfo` with charge, capacity, health, cycles, voltage and power draw.
+  connector, primary flag and brightness. Linux merges EDID/DRM data even when
+  xrandr is available.
+- Graphics-card inventory: VRAM when reliable, driver version/date, PCI id,
+  current mode and status.
+- Storage mount information for Linux LUKS/LVM/btrfs plus Windows logical-volume
+  mapping.
+- `BatteryInfo` with charge, capacity, health, cycles and voltage; Linux also
+  reports power draw and time remaining, Windows reports estimated runtime when
+  available.
 - `StorageInfo`, `DiskInfo` and `PartitionInfo` with disks, partitions, sizes and
   mount information.
 - `InfoType.BATTERY` and `InfoType.STORAGE`, plus factory, service, facade and
   snapshot support for the new components.
 - Tests for the new models, parsers, EDID, battery, storage and serialization;
-  the suite now contains 151 tests.
+  the suite now contains 166 tests.
 
 ### Changed
 
@@ -39,9 +45,31 @@ is additive and source/binary compatible with 1.1.0.
 - `HardwareSnapshot.getAll()` includes `BATTERY` and `STORAGE`.
 - The serialized form changed because model and snapshot fields were added; do
   not deserialize 1.1 snapshots into 1.2.
-- Memory-module details are most complete on Windows; Linux may require
-  privileges. Serial numbers, UUIDs and asset tags are hardware identifiers.
+- Memory modules are Windows-only in 1.2.0; L2/L3 are Windows-only and Linux
+  reports CPU virtualization capability while Windows reports firmware state.
+- Serial numbers, UUIDs, asset tags and full raw payloads are hardware
+  identifiers; treat them as sensitive data.
 - Version bumped to 1.2.0 and SCM tag to `v1.2.0`.
+
+### Fixed
+
+- Windows disk type now uses physical media/bus data, distinguishes SSD, HDD,
+  NVMe, optical and removable devices, and normalizes the documented type.
+- Linux storage resolves LUKS/LVM/md/btrfs mounts through mountinfo and sysfs
+  slaves instead of matching only partition basenames.
+- Linux display enrichment no longer hides EDID, diagonal or brightness when
+  xrandr is present, and no longer overwrites the connector name with the EDID
+  monitor name.
+- Battery presence is `null` when it cannot be determined; zero capacities are
+  treated as unknown; Linux falls back to `current_now`; Windows maps
+  `EstimatedRunTime`.
+- Windows VRAM no longer exposes the uint32 `AdapterRAM` sentinel; WMI fields are
+  merged when dxdiag is available.
+- Cache invalidation generation prevents stale entries; dxdiag failures are not
+  cached permanently and `invalidateAll()` clears the dxdiag cache.
+- Virtual network prefixes (`veth`, `tun`, `tap`, `docker`, `br-`) are classified
+  as `virtual`; Windows SMBIOS memory types are mapped correctly; chassis types
+  are decoded.
 
 ## [1.1.0] - 2026-12-02
 
