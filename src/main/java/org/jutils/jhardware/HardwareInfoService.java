@@ -215,12 +215,19 @@ public final class HardwareInfoService {
      */
     public void invalidate(InfoType type) {
         Objects.requireNonNull(type, "type");
+        if (type == InfoType.DISPLAY || type == InfoType.GRAPHICSCARD) {
+            invalidateOne(InfoType.DISPLAY);
+            invalidateOne(InfoType.GRAPHICSCARD);
+            org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
+        } else {
+            invalidateOne(type);
+        }
+    }
+
+    private void invalidateOne(InfoType type) {
         generation(type);
         generations.get(type).incrementAndGet();
         cache.remove(type);
-        if (type == InfoType.DISPLAY || type == InfoType.GRAPHICSCARD) {
-            org.jutils.jhardware.util.DirectXInfoLoader.get.clearCache();
-        }
     }
 
     /**

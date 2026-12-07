@@ -36,7 +36,7 @@ is additive and source/binary compatible with 1.1.0.
 - `InfoType.BATTERY` and `InfoType.STORAGE`, plus factory, service, facade and
   snapshot support for the new components.
 - Tests for the new models, parsers, EDID, battery, storage and serialization;
-  the suite now contains 172 tests.
+  the suite now contains 176 tests.
 
 ### Changed
 
@@ -68,10 +68,14 @@ is additive and source/binary compatible with 1.1.0.
 - Windows VRAM no longer exposes uint32 `AdapterRAM` sentinels near 4 GiB; WMI
   fields are merged when dxdiag is available.
 - Cache invalidation uses per-component generations, so invalidating DISPLAY
-  does not force CPU/memory reloads; dxdiag failures are not cached permanently
-  and invalidation clears the dxdiag cache.
-- Windows monitor identity is only assigned when it can be matched by name;
-  otherwise it is left null with a warning instead of being assigned by index.
+  does not force CPU/memory reloads; DISPLAY and GRAPHICSCARD are invalidated
+  together because they share dxdiag. dxdiag failures are not cached
+  permanently and invalidation clears the dxdiag cache.
+- Windows monitor identity is only assigned to a uniquely matched friendly
+  name; duplicate or unmatched entries are left null with a warning instead of
+  being assigned by index.
+- eMMC and SD/MMC are distinguished on Linux; eMMC is reported as `eMMC` and
+  SD as `Removable`. Optical models such as BD-RE are recognized.
 - Virtual network prefixes (`veth`, `tun`, `tap`, `docker`, `br-`) are classified
   as `virtual`; Windows SMBIOS memory types are mapped correctly; Linux and
   Windows chassis types are decoded; RAM speed falls back when configured clock

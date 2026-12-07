@@ -129,7 +129,7 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
     }
 
     private static Double microToUnit(String raw, double divisor) {
-        Long value = longOrNull(raw);
+        Long value = signedLongOrNull(raw);
         return value == null || value == 0L
                 ? null : Math.abs(value) / divisor;
     }
@@ -140,10 +140,10 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
             return Math.round(energyNow / 1000000.0 / power * 3600.0);
         }
         Long chargeNow = longOrNull(read(battery, "charge_now"));
-        Long current = longOrNull(read(battery, "current_now"));
+        Long current = signedLongOrNull(read(battery, "current_now"));
         if (chargeNow != null && chargeNow > 0L
-                && current != null && current > 0L) {
-            return Math.round(chargeNow / (double) current * 3600.0);
+                && current != null && current != 0L) {
+            return Math.round(chargeNow / (double) Math.abs(current) * 3600.0);
         }
         return null;
     }
@@ -164,6 +164,17 @@ public final class UnixBatteryInfo extends AbstractBatteryInfo {
     private static Long longOrNull(String value) {
         long parsed = HardwareInfoUtils.parseLong(value, -1L);
         return parsed < 0L ? null : parsed;
+    }
+
+    private static Long signedLongOrNull(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     private static void put(ParsedData data, String key, String value) {

@@ -70,8 +70,8 @@ public class DiskInfo implements Serializable {
     }
 
     /**
-     * @return {@code SSD}, {@code HDD}, {@code NVMe}, {@code SCM}, {@code Optical},
-     *         {@code Removable} or {@code Unknown}
+     * @return {@code SSD}, {@code HDD}, {@code NVMe}, {@code SCM}, {@code eMMC},
+     *         {@code Optical}, {@code Removable} or {@code Unknown}
      */
     public String getType() {
         return type;

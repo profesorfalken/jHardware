@@ -227,7 +227,8 @@ public final class WindowsStorageInfo extends AbstractStorageInfo {
         }
         if (text.contains("OPTICAL") || text.contains("CD-ROM")
                 || text.contains("CD ROM") || text.contains("DVD")
-                || text.contains("BLU-RAY")) {
+                || text.contains("BLU-RAY") || text.contains("BD-RE")
+                || text.contains("BD-ROM")) {
             return "Optical";
         }
         if (text.contains("REMOVABLE") || text.contains("EXTERNAL")

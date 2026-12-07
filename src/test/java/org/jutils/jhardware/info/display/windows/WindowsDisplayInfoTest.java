@@ -66,6 +66,19 @@ class WindowsDisplayInfoTest {
     }
 
     @Test
+    void doesNotAssignDuplicateMonitorNamesToMultipleDisplays() {
+        java.util.List<Map<String, String>> monitors = Arrays.asList(
+                TestData.map("UserFriendlyName", "Dell"),
+                TestData.map("UserFriendlyName", "Dell"));
+        java.util.Set<Integer> used = new java.util.HashSet<>();
+
+        assertNull(WindowsDisplayInfo.matchMonitor("Dell", monitors, false, used));
+        assertEquals(0, WindowsDisplayInfo.matchMonitor("Dell",
+                Arrays.asList(TestData.map("UserFriendlyName", "Dell")),
+                true, used));
+    }
+
+    @Test
     void emptyDirectXDataProducesNoDisplays() {
         ParsedData data = WindowsDisplayInfo.parseDirectX(Arrays.asList());
         assertEquals(0, data.getInt("numOfDisplays", 0));

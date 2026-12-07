@@ -77,8 +77,8 @@ The existing models gained optional fields for inventory and diagnostics:
   Linux and firmware-enabled virtualization on Windows.
 - **Memory:** swap, buffers and cached memory on Linux; Windows exposes total/
   free/available memory and memory modules. Modules are Windows-only in 1.2.0.
-- **BIOS:** firmware type and Secure Boot on both platforms; SMBIOS version is
-  Windows-only.
+- **BIOS:** firmware type and Secure Boot when available on both platforms;
+  SMBIOS version is Windows-only.
 - **Motherboard:** serial number, asset tag, chassis type and system UUID when
   exposed by the platform.
 - **OS:** build number, architecture, uptime, hostname and locale. Install date
@@ -92,7 +92,9 @@ The existing models gained optional fields for inventory and diagnostics:
   fields available through lspci/sysfs. VRAM is reported only when the source is
   reliable and is `null` for large Windows GPUs.
 - **Storage:** disks and partitions, plus Linux mount information (including
-  LUKS/LVM/btrfs) and Windows logical-volume mapping.
+  LUKS/LVM/btrfs) and Windows logical-volume mapping. eMMC and SD/MMC are
+  distinguished; btrfs sources exposed only as `/dev/disk/by-uuid/...` and
+  multi-device btrfs pools may not be fully resolved in 1.2.0.
 - **New components:** `BatteryInfo` (charge, capacity, health, cycles,
   voltage, power/time when the platform exposes it), `StorageInfo`, `DiskInfo`
   and `PartitionInfo`.
@@ -191,12 +193,13 @@ They return `null` when the value is missing or cannot be parsed.
 - Some strings are intentionally platform-specific: OS architecture/locale,
   display model (EDID product code on Linux vs friendly name on Windows), GPU
   status/PCI id and battery status. Compare them with care.
-- On Windows, monitor identity is matched by friendly name/instance when
-  possible; unmatched entries are left `null` with a warning rather than being
-  assigned by position.
+- On Windows, monitor identity is matched by a unique friendly name; duplicate
+  or unmatched entries are left `null` with a warning rather than being assigned
+  by position.
 - Serial numbers, UUIDs, asset tags, hostnames, MAC/IP addresses, monitor/disk
   serials and raw WMI/DMI payloads are hardware identifiers; treat them as
-  sensitive data.
+  sensitive data. Some DMI serial/UUID values may be unavailable without
+  privileges and can be `null` without a warning.
 
 Missing optional tools or permissions produce empty values and warnings instead
 of exceptions.

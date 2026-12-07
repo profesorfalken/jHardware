@@ -110,7 +110,8 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                 data.put(prefix + "removable", String.valueOf(removable));
             }
             String rotational = read(disk.resolve("queue/rotational"));
-            data.put(prefix + "type", type(name, rotational, removable));
+            String mmcType = read(disk.resolve("device/type"));
+            data.put(prefix + "type", type(name, rotational, removable, mmcType));
             put(data, prefix + "interface_type", interfaceType(name));
 
             List<Path> partitions;
@@ -189,9 +190,20 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
                 && Files.exists(path.resolve("partition"));
     }
 
-    private static String type(String name, String rotational, Boolean removable) {
+    private static String type(String name, String rotational, Boolean removable,
+            String mmcType) {
         if (name.startsWith("sr")) {
             return "Optical";
+        }
+        if (name.startsWith("mmc")) {
+            if ("SD".equalsIgnoreCase(mmcType)) {
+                return "Removable";
+            }
+            if ("MMC".equalsIgnoreCase(mmcType)
+                    || "EMMC".equalsIgnoreCase(mmcType)) {
+                return "eMMC";
+            }
+            return Boolean.TRUE.equals(removable) ? "Removable" : "Unknown";
         }
         if (Boolean.TRUE.equals(removable)) {
             return "Removable";
@@ -263,7 +275,8 @@ public final class UnixStorageInfo extends AbstractStorageInfo {
             } else {
                 String[] fields = trimmed.split("\\s+");
                 if (fields.length >= 3 && fields[0].startsWith("/dev/")) {
-                    addMount(mounts, fields[0], new Mount(fields[1], fields[2]));
+                    addMount(mounts, fields[0], new Mount(
+                            unescape(fields[1]), fields[2]));
                 }
             }
         }

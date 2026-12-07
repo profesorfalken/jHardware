@@ -150,14 +150,17 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
                 paramsByInstance.put(param.get("InstanceName"), param);
             }
         }
+        java.util.Set<Integer> used = new java.util.HashSet<>();
         int unmatched = 0;
         for (int i = 0; i < displays; i++) {
-            Map<String, String> monitor = matchMonitor(data.get("name_" + i), monitors,
-                    displays == 1 && monitors.size() == 1);
-            if (monitor == null) {
+            Integer index = matchMonitor(data.get("name_" + i), monitors,
+                    displays == 1 && monitors.size() == 1, used);
+            if (index == null) {
                 unmatched++;
                 continue;
             }
+            used.add(index);
+            Map<String, String> monitor = monitors.get(index);
             data.put("manufacturer_" + i, decodeIdArray(monitor.get("ManufacturerName")));
             data.put("model_" + i, decodeIdArray(monitor.get("UserFriendlyName")));
             data.put("serial_" + i, decodeIdArray(monitor.get("SerialNumberID")));
@@ -175,17 +178,34 @@ public final class WindowsDisplayInfo extends AbstractDisplayInfo {
         }
     }
 
-    private static Map<String, String> matchMonitor(String displayName,
-            List<Map<String, String>> monitors, boolean singleMatch) {
-        if (displayName != null) {
-            for (Map<String, String> monitor : monitors) {
-                String name = decodeIdArray(monitor.get("UserFriendlyName"));
-                if (name != null && name.equalsIgnoreCase(displayName.trim())) {
-                    return monitor;
+    static Integer matchMonitor(String displayName,
+            List<Map<String, String>> monitors, boolean singleMatch,
+            java.util.Set<Integer> used) {
+        java.util.List<Integer> matches = new java.util.ArrayList<>();
+        for (int i = 0; i < monitors.size(); i++) {
+            if (used.contains(i)) {
+                continue;
+            }
+            String name = decodeIdArray(monitors.get(i).get("UserFriendlyName"));
+            if (displayName != null && name != null
+                    && name.equalsIgnoreCase(displayName.trim())) {
+                matches.add(i);
+            }
+        }
+        if (matches.size() == 1) {
+            return matches.get(0);
+        }
+        if (matches.size() > 1) {
+            return null;
+        }
+        if (singleMatch) {
+            for (int i = 0; i < monitors.size(); i++) {
+                if (!used.contains(i)) {
+                    return i;
                 }
             }
         }
-        return singleMatch ? monitors.get(0) : null;
+        return null;
     }
 
     static String decodeIdArray(String raw) {

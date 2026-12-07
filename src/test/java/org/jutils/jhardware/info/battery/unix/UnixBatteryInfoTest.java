@@ -103,6 +103,18 @@ class UnixBatteryInfoTest {
     }
 
     @Test
+    void computesTimeWithNegativeDischargeCurrent() throws Exception {
+        Path battery = Files.createDirectories(tempDir.resolve("BAT0"));
+        TestData.write(battery.resolve("status"), "Discharging\n");
+        TestData.write(battery.resolve("charge_now"), "2000000\n");
+        TestData.write(battery.resolve("current_now"), "-1000000\n");
+
+        ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
+
+        assertEquals("7200", data.get("time_remaining_seconds"));
+    }
+
+    @Test
     void noBatteryProducesWarning() {
         ParsedData data = UnixBatteryInfo.parsePowerSupply(tempDir);
 

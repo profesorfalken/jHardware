@@ -48,6 +48,20 @@ class HardwareInfoServiceCacheTest {
     }
 
     @Test
+    void invalidatingDisplayAlsoInvalidatesGraphicsCard() {
+        FakeCommandRunner runner = FakeCommandRunner.failure("tools missing");
+        HardwareInfoService service = new HardwareInfoService(OsFamily.LINUX,
+                runner, CachePolicy.ttl(Duration.ofSeconds(30)));
+
+        service.getGraphicsCardInfo();
+        int before = runner.invocations();
+        service.invalidate(InfoType.DISPLAY);
+        service.getGraphicsCardInfo();
+
+        assertTrue(runner.invocations() > before);
+    }
+
+    @Test
     void nullTypeUsesIllegalArgumentException() {
         HardwareInfoService service = new HardwareInfoService(OsFamily.LINUX,
                 FakeCommandRunner.failure("xrandr missing"));

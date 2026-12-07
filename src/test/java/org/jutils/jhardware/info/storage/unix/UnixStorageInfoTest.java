@@ -154,6 +154,31 @@ class UnixStorageInfoTest {
     }
 
     @Test
+    void distinguishesEmmcFromSdCards() throws Exception {
+        Path emmc = Files.createDirectories(tempDir.resolve("mmcblk0"));
+        Files.createDirectories(emmc.resolve("device"));
+        Files.createDirectories(emmc.resolve("queue"));
+        TestData.write(emmc.resolve("device/type"), "MMC\n");
+        TestData.write(emmc.resolve("size"), "1000\n");
+        TestData.write(emmc.resolve("removable"), "0\n");
+        TestData.write(emmc.resolve("queue/rotational"), "0\n");
+        Path sd = Files.createDirectories(tempDir.resolve("mmcblk1"));
+        Files.createDirectories(sd.resolve("device"));
+        Files.createDirectories(sd.resolve("queue"));
+        TestData.write(sd.resolve("device/type"), "SD\n");
+        TestData.write(sd.resolve("size"), "1000\n");
+        TestData.write(sd.resolve("removable"), "0\n");
+        TestData.write(sd.resolve("queue/rotational"), "0\n");
+        Path mounts = tempDir.resolve("mounts");
+        Files.write(mounts, new byte[0]);
+
+        ParsedData data = UnixStorageInfo.parseBlockDevices(tempDir, mounts);
+
+        assertEquals("eMMC", data.get("disk_0_type"));
+        assertEquals("Removable", data.get("disk_1_type"));
+    }
+
+    @Test
     void missingBlockDirectoryProducesWarning() {
         ParsedData data = UnixStorageInfo.parseBlockDevices(
                 tempDir.resolve("missing"), tempDir.resolve("mounts"));
