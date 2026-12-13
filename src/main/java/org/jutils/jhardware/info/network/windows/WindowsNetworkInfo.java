@@ -16,7 +16,10 @@ package org.jutils.jhardware.info.network.windows;
 import com.profesorfalken.wmi4java.WMIClass;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Set;
 import org.jutils.jhardware.info.network.AbstractNetworkInfo;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.jutils.jhardware.model.NetworkInterfaceInfo;
@@ -46,11 +49,12 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
         List<Map<String, String>> counters = WmiSupport.list("root/cimv2",
                 "Win32_PerfRawData_Tcpip_NetworkInterface");
         List<NetworkInterfaceInfo> interfaces = new ArrayList<>();
+        Set<Map<String, String>> claimed = Collections.newSetFromMap(
+                new IdentityHashMap<Map<String, String>, Boolean>());
         boolean countersApplied = false;
         for (NetworkInterfaceInfo info : collected.interfaces()) {
-            interfaces.add(enrich(info, adapters, configurations, counters));
-            if (info.getReceivedBytes() != null || info.getTransmittedBytes() != null
-                    || info.getRxErrors() != null || info.getTxErrors() != null) {
+            interfaces.add(enrich(info, adapters, configurations, counters, claimed));
+            if (hasCounters(info)) {
                 countersApplied = true;
             }
         }
@@ -64,12 +68,14 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
     private static NetworkInterfaceInfo enrich(NetworkInterfaceInfo info,
             List<Map<String, String>> adapters,
             List<Map<String, String>> configurations,
-            List<Map<String, String>> counters) {
+            List<Map<String, String>> counters,
+            Set<Map<String, String>> claimed) {
         Map<String, String> adapter = find(adapters, info);
         if (adapter != null) {
             Long speed = HardwareInfoUtils.parseLong(adapter.get("Speed"), -1L);
-            if (speed >= 0L) {
-                info.setSpeedMbps(speed / 1000000L);
+            long speedMbps = speed / 1000000L;
+            if (speedMbps > 0L) {
+                info.setSpeedMbps(speedMbps);
             }
             info.setState(connectionState(adapter.get("NetConnectionStatus")));
         }
@@ -77,8 +83,17 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
         if (configuration != null) {
             info.setGateway(firstValue(configuration.get("DefaultIPGateway")));
         }
-        applyCounters(info, adapter, counters);
+        applyCounters(info, adapter, counters, claimed);
         return info;
+    }
+
+    private static boolean hasCounters(NetworkInterfaceInfo info) {
+        return info.getReceivedBytes() != null
+                || info.getTransmittedBytes() != null
+                || info.getReceivedPackets() != null
+                || info.getTransmittedPackets() != null
+                || info.getRxErrors() != null || info.getTxErrors() != null
+                || info.getRxDropped() != null || info.getTxDropped() != null;
     }
 
     /**
@@ -91,7 +106,17 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
      */
     static boolean applyCounters(NetworkInterfaceInfo info,
             Map<String, String> adapter, List<Map<String, String>> counters) {
-        Map<String, String> counter = findCounter(info, adapter, counters);
+        return applyCounters(info, adapter, counters, Collections.newSetFromMap(
+                new IdentityHashMap<Map<String, String>, Boolean>()));
+    }
+
+    static boolean applyCounters(NetworkInterfaceInfo info,
+            Map<String, String> adapter, List<Map<String, String>> counters,
+            Set<Map<String, String>> claimed) {
+        Map<String, String> counter = findCounter(info, adapter, counters, claimed);
+        if (counter != null && claimed != null) {
+            claimed.add(counter);
+        }
         if (counter == null) {
             return false;
         }
@@ -158,8 +183,9 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
         if (info.getSpeedMbps() == null) {
             Long bandwidth = firstNonNegative(counter,
                     "CurrentBandwidth", "CurrentBandWidth");
-            if (bandwidth != null && bandwidth > 0L) {
-                info.setSpeedMbps(bandwidth / 1000000L);
+            long bandwidthMbps = bandwidth == null ? 0L : bandwidth / 1000000L;
+            if (bandwidthMbps > 0L) {
+                info.setSpeedMbps(bandwidthMbps);
             }
         }
         return applied;
@@ -167,6 +193,13 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
 
     static Map<String, String> findCounter(NetworkInterfaceInfo info,
             Map<String, String> adapter, List<Map<String, String>> counters) {
+        return findCounter(info, adapter, counters, Collections.newSetFromMap(
+                new IdentityHashMap<Map<String, String>, Boolean>()));
+    }
+
+    static Map<String, String> findCounter(NetworkInterfaceInfo info,
+            Map<String, String> adapter, List<Map<String, String>> counters,
+            Set<Map<String, String>> claimed) {
         if (counters == null || counters.isEmpty()) {
             return null;
         }
@@ -179,27 +212,37 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
             wanted.add(adapter.get("Description"));
         }
         for (String candidate : wanted) {
-            Map<String, String> match = findByCounterName(counters, candidate);
-            if (match != null) {
-                return match;
+            List<Map<String, String>> matches = findByCounterName(
+                    counters, candidate, claimed);
+            if (matches.size() == 1) {
+                return matches.get(0);
+            }
+            if (matches.size() > 1) {
+                // Ambiguous: never attribute another interface's counters.
+                return null;
             }
         }
         return null;
     }
 
-    private static Map<String, String> findByCounterName(
-            List<Map<String, String>> counters, String candidate) {
+    private static List<Map<String, String>> findByCounterName(
+            List<Map<String, String>> counters, String candidate,
+            Set<Map<String, String>> claimed) {
+        List<Map<String, String>> matches = new ArrayList<>();
         if (candidate == null || candidate.trim().isEmpty()) {
-            return null;
+            return matches;
         }
         String normalized = normalize(candidate);
         for (Map<String, String> counter : counters) {
+            if (claimed != null && claimed.contains(counter)) {
+                continue;
+            }
             String name = counter.get("Name");
             if (name != null && normalized.equals(normalize(name))) {
-                return counter;
+                matches.add(counter);
             }
         }
-        return null;
+        return matches;
     }
 
     private static String normalize(String value) {
@@ -222,13 +265,17 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
 
     private static Long sumCounters(Map<String, String> values,
             String[] unicastKeys, String[] nonUnicastKeys, String[] totalKeys) {
+        Long total = firstNonNegative(values, totalKeys);
+        if (total != null) {
+            return total;
+        }
         Long unicast = firstNonNegative(values, unicastKeys);
         Long nonUnicast = firstNonNegative(values, nonUnicastKeys);
         if (unicast != null || nonUnicast != null) {
             return (unicast == null ? 0L : unicast)
                     + (nonUnicast == null ? 0L : nonUnicast);
         }
-        return firstNonNegative(values, totalKeys);
+        return null;
     }
 
     private static Long nonNegative(String raw) {

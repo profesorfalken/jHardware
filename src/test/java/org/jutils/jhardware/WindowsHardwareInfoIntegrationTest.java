@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.jutils.jhardware.model.NetworkInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -43,8 +44,19 @@ class WindowsHardwareInfoIntegrationTest {
         assertNotNull(service.getBiosInfo());
         assertNotNull(service.getMotherboardInfo());
         assertNotNull(service.getOSInfo().getName());
-        assertNotNull(service.getNetworkInfo());
-        assertNotNull(service.getNetworkInfo().getNetworkInterfaces());
+        NetworkInfo network = service.getNetworkInfo();
+        assertNotNull(network);
+        assertNotNull(network.getNetworkInterfaces());
+        boolean anyCounter = network.getNetworkInterfaces().stream()
+                .anyMatch(iface -> iface.getReceivedBytes() != null
+                        || iface.getTransmittedBytes() != null
+                        || iface.getReceivedPackets() != null
+                        || iface.getRxErrors() != null);
+        if (!network.getNetworkInterfaces().isEmpty() && !anyCounter) {
+            assertTrue(network.getWarnings().stream()
+                    .anyMatch(warning -> warning.contains("traffic counters")),
+                    "Windows network without counters must carry an explanatory warning");
+        }
     }
 
     @Test
