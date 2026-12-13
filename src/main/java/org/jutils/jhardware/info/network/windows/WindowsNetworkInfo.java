@@ -28,9 +28,11 @@ import org.jutils.jhardware.util.WmiSupport;
  * Network information for Windows.
  *
  * <p>Interfaces and addresses come from the JDK, which is locale-independent.
- * Per-interface traffic counters are not exposed by the JDK; the snapshot
- * includes a warning instead of attaching global {@code netstat} totals to
- * every interface (the old behavior was misleading).</p>
+ * Traffic, packet, error and discard counters come from the WMI performance
+ * counters ({@code Win32_PerfRawData_Tcpip_NetworkInterface}); they are matched
+ * to the JDK interface through the WMI adapter. When no counter matches, the
+ * counter fields stay {@code null} and the snapshot carries a warning instead
+ * of attaching global totals to every interface.</p>
  */
 public final class WindowsNetworkInfo extends AbstractNetworkInfo {
 
@@ -41,18 +43,28 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
                 WMIClass.WIN32_NETWORKADAPTER);
         List<Map<String, String>> configurations = WmiSupport.list(
                 WMIClass.WIN32_NETWORKADAPTERCONFIGURATION);
+        List<Map<String, String>> counters = WmiSupport.list("root/cimv2",
+                "Win32_PerfRawData_Tcpip_NetworkInterface");
         List<NetworkInterfaceInfo> interfaces = new ArrayList<>();
+        boolean countersApplied = false;
         for (NetworkInterfaceInfo info : collected.interfaces()) {
-            interfaces.add(enrich(info, adapters, configurations));
+            interfaces.add(enrich(info, adapters, configurations, counters));
+            if (info.getReceivedBytes() != null || info.getTransmittedBytes() != null
+                    || info.getRxErrors() != null || info.getTxErrors() != null) {
+                countersApplied = true;
+            }
         }
         List<String> warnings = new ArrayList<>(collected.warnings());
-        warnings.add("Per-interface traffic counters are not available on Windows");
+        if (!countersApplied) {
+            warnings.add("Per-interface traffic counters are not available on Windows");
+        }
         return build(new NetworkInfoCollector.Result(interfaces, warnings));
     }
 
     private static NetworkInterfaceInfo enrich(NetworkInterfaceInfo info,
             List<Map<String, String>> adapters,
-            List<Map<String, String>> configurations) {
+            List<Map<String, String>> configurations,
+            List<Map<String, String>> counters) {
         Map<String, String> adapter = find(adapters, info);
         if (adapter != null) {
             Long speed = HardwareInfoUtils.parseLong(adapter.get("Speed"), -1L);
@@ -65,7 +77,163 @@ public final class WindowsNetworkInfo extends AbstractNetworkInfo {
         if (configuration != null) {
             info.setGateway(firstValue(configuration.get("DefaultIPGateway")));
         }
+        applyCounters(info, adapter, counters);
         return info;
+    }
+
+    /**
+     * Applies cumulative raw performance counters to an interface.
+     *
+     * @param info interface to enrich
+     * @param adapter matching {@code Win32_NetworkAdapter} row, or {@code null}
+     * @param counters {@code Win32_PerfRawData_Tcpip_NetworkInterface} rows
+     * @return {@code true} when at least one counter was applied
+     */
+    static boolean applyCounters(NetworkInterfaceInfo info,
+            Map<String, String> adapter, List<Map<String, String>> counters) {
+        Map<String, String> counter = findCounter(info, adapter, counters);
+        if (counter == null) {
+            return false;
+        }
+        boolean applied = false;
+        Long receivedBytes = firstNonNegative(counter,
+                "BytesReceivedPersec", "BytesReceivedPerSec", "BytesReceived");
+        if (receivedBytes != null) {
+            info.setReceivedBytes(String.valueOf(receivedBytes));
+            applied = true;
+        }
+        Long transmittedBytes = firstNonNegative(counter,
+                "BytesSentPersec", "BytesSentPerSec", "BytesSent");
+        if (transmittedBytes != null) {
+            info.setTransmittedBytes(String.valueOf(transmittedBytes));
+            applied = true;
+        }
+        Long receivedPackets = sumCounters(counter,
+                new String[] {"PacketsReceivedUnicastPersec",
+                    "PacketsReceivedUnicastPerSec"},
+                new String[] {"PacketsReceivedNonUnicastPersec",
+                    "PacketsReceivedNonUnicastPerSec"},
+                new String[] {"PacketsReceivedPersec", "PacketsReceivedPerSec",
+                    "PacketsReceived"});
+        if (receivedPackets != null) {
+            info.setReceivedPackets(String.valueOf(receivedPackets));
+            applied = true;
+        }
+        Long transmittedPackets = sumCounters(counter,
+                new String[] {"PacketsSentUnicastPersec",
+                    "PacketsSentUnicastPerSec"},
+                new String[] {"PacketsSentNonUnicastPersec",
+                    "PacketsSentNonUnicastPerSec"},
+                new String[] {"PacketsSentPersec", "PacketsSentPerSec",
+                    "PacketsSent"});
+        if (transmittedPackets != null) {
+            info.setTransmittedPackets(String.valueOf(transmittedPackets));
+            applied = true;
+        }
+        Long rxErrors = firstNonNegative(counter,
+                "PacketsReceivedErrors", "PacketsReceivedError");
+        if (rxErrors != null) {
+            info.setRxErrors(rxErrors);
+            applied = true;
+        }
+        Long txErrors = firstNonNegative(counter,
+                "PacketsOutboundErrors", "PacketsSentErrors");
+        if (txErrors != null) {
+            info.setTxErrors(txErrors);
+            applied = true;
+        }
+        Long rxDropped = firstNonNegative(counter,
+                "PacketsReceivedDiscarded", "PacketsReceivedDropped");
+        if (rxDropped != null) {
+            info.setRxDropped(rxDropped);
+            applied = true;
+        }
+        Long txDropped = firstNonNegative(counter,
+                "PacketsOutboundDiscarded", "PacketsSentDiscarded",
+                "PacketsOutboundDropped");
+        if (txDropped != null) {
+            info.setTxDropped(txDropped);
+            applied = true;
+        }
+        if (info.getSpeedMbps() == null) {
+            Long bandwidth = firstNonNegative(counter,
+                    "CurrentBandwidth", "CurrentBandWidth");
+            if (bandwidth != null && bandwidth > 0L) {
+                info.setSpeedMbps(bandwidth / 1000000L);
+            }
+        }
+        return applied;
+    }
+
+    static Map<String, String> findCounter(NetworkInterfaceInfo info,
+            Map<String, String> adapter, List<Map<String, String>> counters) {
+        if (counters == null || counters.isEmpty()) {
+            return null;
+        }
+        List<String> wanted = new ArrayList<>();
+        wanted.add(info.getName());
+        if (adapter != null) {
+            wanted.add(adapter.get("NetConnectionID"));
+            wanted.add(adapter.get("Name"));
+            wanted.add(adapter.get("Caption"));
+            wanted.add(adapter.get("Description"));
+        }
+        for (String candidate : wanted) {
+            Map<String, String> match = findByCounterName(counters, candidate);
+            if (match != null) {
+                return match;
+            }
+        }
+        return null;
+    }
+
+    private static Map<String, String> findByCounterName(
+            List<Map<String, String>> counters, String candidate) {
+        if (candidate == null || candidate.trim().isEmpty()) {
+            return null;
+        }
+        String normalized = normalize(candidate);
+        for (Map<String, String> counter : counters) {
+            String name = counter.get("Name");
+            if (name != null && normalized.equals(normalize(name))) {
+                return counter;
+            }
+        }
+        return null;
+    }
+
+    private static String normalize(String value) {
+        return value == null ? ""
+                : value.trim().toLowerCase(java.util.Locale.ROOT)
+                        .replace("[", "").replace("]", "")
+                        .replaceAll("\\s+", " ");
+    }
+
+    private static Long firstNonNegative(Map<String, String> values,
+            String... keys) {
+        for (String key : keys) {
+            Long value = nonNegative(values.get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static Long sumCounters(Map<String, String> values,
+            String[] unicastKeys, String[] nonUnicastKeys, String[] totalKeys) {
+        Long unicast = firstNonNegative(values, unicastKeys);
+        Long nonUnicast = firstNonNegative(values, nonUnicastKeys);
+        if (unicast != null || nonUnicast != null) {
+            return (unicast == null ? 0L : unicast)
+                    + (nonUnicast == null ? 0L : nonUnicast);
+        }
+        return firstNonNegative(values, totalKeys);
+    }
+
+    private static Long nonNegative(String raw) {
+        long value = HardwareInfoUtils.parseLong(raw, -1L);
+        return value < 0L ? null : value;
     }
 
     private static Map<String, String> find(List<Map<String, String>> values,

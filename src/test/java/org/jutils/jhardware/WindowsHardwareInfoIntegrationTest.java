@@ -43,6 +43,8 @@ class WindowsHardwareInfoIntegrationTest {
         assertNotNull(service.getBiosInfo());
         assertNotNull(service.getMotherboardInfo());
         assertNotNull(service.getOSInfo().getName());
+        assertNotNull(service.getNetworkInfo());
+        assertNotNull(service.getNetworkInfo().getNetworkInterfaces());
     }
 
     @Test
