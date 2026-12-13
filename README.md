@@ -179,6 +179,9 @@ They return `null` when the value is missing or cannot be parsed.
   otherwise `WIDTHxHEIGHT`.
 - Network types are `ethernet`, `wireless`, `bridge`, `loopback`,
   `point-to-point` or `virtual`.
+- Network byte/packet counters are cumulative since boot or last reset, include
+  link framing where the platform reports it, and are not rates; compare them
+  with care across operating systems.
 - Some strings are platform-specific: OS architecture/locale, display model, GPU
   status/PCI id and battery status.
 - Serial numbers, UUIDs, asset tags, hostnames, MAC/IP addresses and raw payloads
@@ -206,6 +209,9 @@ On Windows, temperature sensing requires .NET Framework 4.7.2 or later
 unavailable, temperature stays `NOT DETECTED` and optional sensor values stay
 `null`.
 
+On JDK 24 or later, startup may print a JNA restricted-method warning. Launch
+with `--enable-native-access=ALL-UNNAMED` if you want to silence it.
+
 ## Error handling
 
 - An unsupported OS throws `UnsupportedOperatingSystemException`.
@@ -221,8 +227,12 @@ The public and protected API is binary and source compatible with 1.2.0.
 1.3.0 is additive: existing calls to `HardwareInfo`, the component models and
 the 1.0/1.1 constructors keep working.
 
-Applications remain responsible for providing their own SLF4J 2.x binding when
-they want log output from transitive dependencies.
+Since 1.3.0, transitive dependencies use SLF4J 2.x. Applications that carry an
+SLF4J 1.7 binding (for example Logback 1.2) must move to a 2.x binding;
+otherwise SLF4J 2.x ignores the old binding and transitive log output is
+silently dropped (jHardware itself does not log). Applications remain
+responsible for providing their own SLF4J 2.x binding when they want log output
+from transitive dependencies.
 
 Serialized snapshots are not stable across versions. `HardwareSnapshot` changed
 its serialized form starting with 1.2.0; do not rely on cross-version snapshot
