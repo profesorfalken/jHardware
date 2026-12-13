@@ -39,7 +39,7 @@ public final class WmiSupport {
             Map<String, String> values = WMI4Java.get().VBSEngine().getWMIObject(wmiClass);
             return values == null
                     ? java.util.Collections.<String, String>emptyMap() : values;
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             return java.util.Collections.emptyMap();
         }
     }
@@ -56,7 +56,7 @@ public final class WmiSupport {
                     ? java.util.Collections.<Map<String, String>>emptyList()
                     : java.util.Collections.unmodifiableList(
                             new java.util.ArrayList<>(values));
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             return java.util.Collections.emptyList();
         }
     }
@@ -74,7 +74,7 @@ public final class WmiSupport {
                     ? java.util.Collections.<Map<String, String>>emptyList()
                     : java.util.Collections.unmodifiableList(
                             new java.util.ArrayList<>(values));
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             return java.util.Collections.emptyList();
         }
     }
@@ -92,7 +92,7 @@ public final class WmiSupport {
                     .VBSEngine().getWMIObject(wmiClass);
             return values == null
                     ? java.util.Collections.<String, String>emptyMap() : values;
-        } catch (Exception ex) {
+        } catch (Exception | LinkageError ex) {
             return java.util.Collections.emptyMap();
         }
     }

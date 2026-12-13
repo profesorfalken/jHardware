@@ -9,7 +9,7 @@ Hardware information for Java applications. jHardware exposes typed models for
 the CPU, memory, BIOS, motherboard, operating system, network interfaces,
 displays, graphics cards, battery and storage devices.
 
-**Version 1.2.0 supports Java 8+ on Linux and Windows.** macOS is not supported
+**Version 1.3.0 supports Java 8+ on Linux and Windows.** macOS is not supported
 in 1.x.
 
 ## Installation
@@ -20,14 +20,14 @@ Maven:
 <dependency>
     <groupId>org.jhardware</groupId>
     <artifactId>jHardware</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```groovy
-implementation 'org.jhardware:jHardware:1.2.0'
+implementation 'org.jhardware:jHardware:1.3.0'
 ```
 
 ## Quick start
@@ -179,6 +179,9 @@ They return `null` when the value is missing or cannot be parsed.
   otherwise `WIDTHxHEIGHT`.
 - Network types are `ethernet`, `wireless`, `bridge`, `loopback`,
   `point-to-point` or `virtual`.
+- Network byte/packet counters are cumulative since boot or last reset, include
+  link framing where the platform reports it, and are not rates; compare them
+  with care across operating systems.
 - Some strings are platform-specific: OS architecture/locale, display model, GPU
   status/PCI id and battery status.
 - Serial numbers, UUIDs, asset tags, hostnames, MAC/IP addresses and raw payloads
@@ -192,7 +195,7 @@ They return `null` when the value is missing or cannot be parsed.
 | Memory | Yes; swap/buffers/cached | Yes; modules are Windows-only |
 | BIOS / motherboard | Yes; firmware/Secure Boot when readable | Yes; SMBIOS version available |
 | Operating system | Yes | Yes; install date available |
-| Network | Yes; errors/dropped counters | Yes; no per-interface error counters |
+| Network | Yes; errors/dropped counters | Yes; traffic/error counters when matched |
 | Displays | Yes; EDID and brightness where readable | Yes; identity when uniquely matched |
 | Graphics cards | Yes; fields depend on available data | Yes; driver/VRAM when reliable |
 | Battery | Yes | Yes; estimated runtime when available |
@@ -200,6 +203,14 @@ They return `null` when the value is missing or cannot be parsed.
 
 Linux and Windows may require readable system data or normal permissions for
 some fields. No provider escalates privileges. macOS is not supported in 1.x.
+
+On Windows, temperature sensing requires .NET Framework 4.7.2 or later
+(Windows 10 1803+) and may require administrator rights. When sensing is
+unavailable, temperature stays `NOT DETECTED` and optional sensor values stay
+`null`.
+
+On JDK 24 or later, startup may print a JNA restricted-method warning. Launch
+with `--enable-native-access=ALL-UNNAMED` if you want to silence it.
 
 ## Error handling
 
@@ -212,12 +223,19 @@ some fields. No provider escalates privileges. macOS is not supported in 1.x.
 
 ## Compatibility
 
-The public and protected API is binary and source compatible with 1.1.0.
-1.2.0 is additive: existing calls to `HardwareInfo`, the component models and
+The public and protected API is binary and source compatible with 1.2.0.
+1.3.0 is additive: existing calls to `HardwareInfo`, the component models and
 the 1.0/1.1 constructors keep working.
 
+Since 1.3.0, transitive dependencies use SLF4J 2.x. Applications that carry an
+SLF4J 1.7 binding (for example Logback 1.2) must move to a 2.x binding;
+otherwise SLF4J 2.x ignores the old binding and transitive log output is
+silently dropped (jHardware itself does not log). Applications remain
+responsible for providing their own SLF4J 2.x binding when they want log output
+from transitive dependencies.
+
 Serialized snapshots are not stable across versions. `HardwareSnapshot` changed
-its serialized form in 1.2.0; do not rely on cross-version snapshot
+its serialized form starting with 1.2.0; do not rely on cross-version snapshot
 deserialization.
 
 ## Release notes
