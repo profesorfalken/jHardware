@@ -188,7 +188,7 @@ final class WindowsMetricsReader implements MetricsReader {
                 : kilobytes * 1024L;
     }
 
-    private interface Kernel32 extends Library {
+    public interface Kernel32 extends Library {
         Kernel32 INSTANCE = Native.load("kernel32", Kernel32.class);
 
         boolean GetSystemTimes(FILETIME idle, FILETIME kernel, FILETIME user);

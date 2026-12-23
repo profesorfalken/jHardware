@@ -94,6 +94,26 @@ class MetricsDeltasTest {
     }
 
     @Test
+    void preservesDirectCpuLoadWhenRawTimesAreUnavailable() {
+        CpuSample previous = new CpuSample(T0, null, null, null,
+                Collections.singletonList(new CpuCoreSample(0, null, null)));
+        CpuSample current = new CpuSample(T1, null, 42.0, null,
+                Collections.singletonList(new CpuCoreSample(0, null, 33.0)));
+        MetricsSample first = sample(T0, previous,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+        MetricsSample second = sample(T1, current,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+
+        MetricsSample result = MetricsDeltas.apply(first, second);
+
+        assertEquals(42.0, result.getCpu().getLoadPercent(), 0.001);
+        assertEquals(33.0, result.getCpu().getCores().get(0)
+                .getLoadPercent(), 0.001);
+    }
+
+    @Test
     void initialSampleHasNoRates() {
         MetricsSample sample = sample(T0, cpu(500, 0, 100, 400, 0, null),
                 disk(1000, 2000, 10, 20, 100),
