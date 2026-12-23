@@ -177,11 +177,21 @@ System.out.println("Disk read bytes/s: "
   previous sample.
 - A counter that decreases is treated as a reset: its rate is `null` and a
   warning is added; it is never reported as a negative rate.
-- Missing values stay `null`; no zero is invented.
+- Fields the platform does not expose stay `null`; computed rates and CPU load
+  are `null` when counters cannot be compared. Some CPU time slots are zero on
+  Windows because they are not meaningful in its counter model.
 - Metrics are separate from the inventory cache and do not change
   `HardwareSnapshot`.
 - CPU, memory, disk and network metrics are available on Linux and Windows;
-  live process metrics are outside jHardware's scope.
+  platform-specific gaps stay `null` (for example, disk busy time and swap are
+  not reported on Windows, and per-core raw CPU times may be `null` there).
+- CPU times are in platform-specific units; compare them through
+  `sampleSince()`, not as absolute values.
+- A device or interface without a matching previous sample has `null` rates;
+  a device that disappears is omitted from the next sample.
+- Windows metric reads can take longer than Linux because they query several
+  system counters.
+- Live process metrics are outside jHardware's scope.
 
 `HardwareMetrics` is also available from `HardwareInfoService.metrics()`.
 
