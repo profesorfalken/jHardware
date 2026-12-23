@@ -19,7 +19,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * CPU counters and (when a previous sample was supplied) CPU load.
+ * CPU counters and CPU load. Load is derived from a previous sample when
+ * available; some platforms report it directly.
  */
 public final class CpuSample {
 
@@ -47,6 +48,11 @@ public final class CpuSample {
         return totalTimes;
     }
 
+    /**
+     * @return CPU load from 0 to 100, or {@code null} when it cannot be
+     *         derived; Windows can populate it directly from a performance
+     *         counter even on the first sample
+     */
     public Double getLoadPercent() {
         return loadPercent;
     }
