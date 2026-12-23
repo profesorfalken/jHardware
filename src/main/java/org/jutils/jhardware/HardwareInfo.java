@@ -14,6 +14,7 @@
 package org.jutils.jhardware;
 
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.metrics.HardwareMetrics;
 import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
@@ -137,6 +138,13 @@ public class HardwareInfo {
      */
     public static HardwareSnapshot getSnapshot() {
         return SERVICE.getSnapshot();
+    }
+
+    /**
+     * @return an opt-in live-metrics reader
+     */
+    public static HardwareMetrics getMetrics() {
+        return SERVICE.metrics();
     }
 
     /**

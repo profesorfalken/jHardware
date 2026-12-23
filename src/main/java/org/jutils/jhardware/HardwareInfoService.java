@@ -20,6 +20,8 @@ import java.util.function.LongSupplier;
 import java.util.concurrent.ConcurrentMap;
 import org.jutils.jhardware.info.HardwareFactory;
 import org.jutils.jhardware.info.InfoType;
+import org.jutils.jhardware.metrics.HardwareMetrics;
+import org.jutils.jhardware.metrics.MetricsFactory;
 import org.jutils.jhardware.model.BatteryInfo;
 import org.jutils.jhardware.model.BiosInfo;
 import org.jutils.jhardware.model.ComponentInfo;
@@ -169,6 +171,16 @@ public final class HardwareInfoService {
                 getBiosInfo(), getMotherboardInfo(), getOSInfo(),
                 getNetworkInfo(), getDisplayInfo(), getGraphicsCardInfo(),
                 getBatteryInfo(), getStorageInfo());
+    }
+
+    /**
+     * Creates an opt-in live-metrics reader for this service's OS and command
+     * runner. It does not use the inventory cache.
+     *
+     * @return a metrics reader
+     */
+    public HardwareMetrics metrics() {
+        return MetricsFactory.create(osFamily, commandRunner);
     }
 
     /**
