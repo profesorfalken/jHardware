@@ -75,6 +75,9 @@ final class WindowsMetricsReader implements MetricsReader {
                 warnings.add("GetSystemTimes failed; using performance counters");
                 return null;
             }
+            idle.read();
+            kernel.read();
+            user.read();
             long idleTicks = idle.value();
             long kernelTicks = kernel.value();
             long userTicks = user.value();
