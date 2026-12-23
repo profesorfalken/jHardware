@@ -14,6 +14,7 @@
 package org.jutils.jhardware.metrics;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,12 +41,28 @@ final class LinuxMetricsReader implements MetricsReader {
     private static final Path BLOCK_ROOT = Paths.get("/sys/block");
     private static final Pattern CPU_CORE = Pattern.compile("cpu(\\d+)");
 
+    private final Path procStat;
+    private final Path meminfo;
+    private final Path netDev;
+    private final Path blockRoot;
+
+    LinuxMetricsReader() {
+        this(PROC_STAT, MEMINFO, NET_DEV, BLOCK_ROOT);
+    }
+
+    LinuxMetricsReader(Path procStat, Path meminfo, Path netDev, Path blockRoot) {
+        this.procStat = procStat;
+        this.meminfo = meminfo;
+        this.netDev = netDev;
+        this.blockRoot = blockRoot;
+    }
+
     @Override
     public CpuSample readCpu(Instant timestamp, List<String> warnings) {
         List<CpuCoreSample> cores = new ArrayList<>();
         CpuTimes total = null;
         try {
-            for (String line : Files.readAllLines(PROC_STAT, StandardCharsets.UTF_8)) {
+            for (String line : Files.readAllLines(procStat, StandardCharsets.UTF_8)) {
                 if (!line.startsWith("cpu")) {
                     continue;
                 }
@@ -68,11 +85,11 @@ final class LinuxMetricsReader implements MetricsReader {
                 }
             }
         } catch (IOException | SecurityException ex) {
-            warnings.add("Cannot read " + PROC_STAT + ": " + ex.getMessage());
+            warnings.add("Cannot read " + procStat + ": " + ex.getMessage());
         }
         cores.sort(Comparator.comparingInt(CpuCoreSample::getIndex));
         if (total == null) {
-            warnings.add("CPU times are not available in " + PROC_STAT);
+            warnings.add("CPU times are not available in " + procStat);
         }
         return new CpuSample(timestamp, total, null, cpuMhz(warnings), cores);
     }
@@ -116,7 +133,7 @@ final class LinuxMetricsReader implements MetricsReader {
     public MemorySample readMemory(Instant timestamp, List<String> warnings) {
         Map<String, Long> values = new HashMap<>();
         try {
-            for (String line : Files.readAllLines(MEMINFO, StandardCharsets.UTF_8)) {
+            for (String line : Files.readAllLines(meminfo, StandardCharsets.UTF_8)) {
                 int colon = line.indexOf(':');
                 if (colon <= 0) {
                     continue;
@@ -132,10 +149,10 @@ final class LinuxMetricsReader implements MetricsReader {
                 }
             }
         } catch (IOException | SecurityException ex) {
-            warnings.add("Cannot read " + MEMINFO + ": " + ex.getMessage());
+            warnings.add("Cannot read " + meminfo + ": " + ex.getMessage());
         }
         if (!values.containsKey("MemTotal")) {
-            warnings.add("Memory information is not available in " + MEMINFO);
+            warnings.add("Memory information is not available in " + meminfo);
         }
         return new MemorySample(timestamp, values.get("MemTotal"),
                 values.get("MemFree"), values.get("MemAvailable"),
@@ -146,11 +163,11 @@ final class LinuxMetricsReader implements MetricsReader {
     @Override
     public List<DiskCounters> readDisks(Instant timestamp, List<String> warnings) {
         List<DiskCounters> disks = new ArrayList<>();
-        if (!Files.isDirectory(BLOCK_ROOT)) {
-            warnings.add("Cannot read " + BLOCK_ROOT);
+        if (!Files.isDirectory(blockRoot)) {
+            warnings.add("Cannot read " + blockRoot);
             return disks;
         }
-        try (Stream<Path> paths = Files.list(BLOCK_ROOT)) {
+        try (Stream<Path> paths = Files.list(blockRoot)) {
             List<Path> devices = new ArrayList<>();
             paths.filter(Files::isDirectory).forEach(devices::add);
             devices.sort(Comparator.comparing(path ->
@@ -183,7 +200,7 @@ final class LinuxMetricsReader implements MetricsReader {
                         multiply(sectorsRead, 512L), multiply(sectorsWritten, 512L),
                         reads, writes, busyMillis, null, null, null, null, null));
             }
-        } catch (IOException | SecurityException ex) {
+        } catch (IOException | SecurityException | UncheckedIOException ex) {
             warnings.add("Cannot read block devices: " + ex.getMessage());
         }
         return disks;
@@ -199,7 +216,7 @@ final class LinuxMetricsReader implements MetricsReader {
             List<String> warnings) {
         List<NetworkCounters> interfaces = new ArrayList<>();
         try {
-            for (String line : Files.readAllLines(NET_DEV, StandardCharsets.UTF_8)) {
+            for (String line : Files.readAllLines(netDev, StandardCharsets.UTF_8)) {
                 int colon = line.indexOf(':');
                 if (colon <= 0 || line.contains("|")) {
                     continue;
@@ -217,7 +234,7 @@ final class LinuxMetricsReader implements MetricsReader {
                         null, null, null, null));
             }
         } catch (IOException | SecurityException ex) {
-            warnings.add("Cannot read " + NET_DEV + ": " + ex.getMessage());
+            warnings.add("Cannot read " + netDev + ": " + ex.getMessage());
         }
         interfaces.sort(Comparator.comparing(NetworkCounters::getInterfaceName));
         return interfaces;

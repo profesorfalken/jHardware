@@ -76,7 +76,7 @@ public class HardwareFactory {
                 return linux(type, commandRunner);
             case MACOS:
                 throw new UnsupportedOperatingSystemException(
-                        "macOS is not supported by jHardware 1.2.0; supported systems "
+                        "macOS is not supported by jHardware 1.x; supported systems "
                         + "are Linux and Windows");
             case UNKNOWN:
                 throw new UnsupportedOperatingSystemException(
