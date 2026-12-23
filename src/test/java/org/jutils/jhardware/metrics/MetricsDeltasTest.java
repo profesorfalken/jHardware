@@ -77,6 +77,40 @@ class MetricsDeltasTest {
     }
 
     @Test
+    void treatsPerCoreResetAsUnknown() {
+        CpuSample first = cpu(500, 0, 100, 400, 0, null);
+        CpuTimes lower = new CpuTimes(400, 0, 90, 350, 0, 0, 0, 0);
+        CpuSample second = new CpuSample(T1, lower, null, null,
+                Collections.singletonList(new CpuCoreSample(0, lower, null)));
+        MetricsSample firstSample = sample(T0, first,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+        MetricsSample secondSample = sample(T1, second,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+
+        MetricsSample result = MetricsDeltas.apply(firstSample, secondSample);
+
+        assertNull(result.getCpu().getCores().get(0).getLoadPercent());
+        assertTrue(result.getWarnings().stream().anyMatch(
+                warning -> warning.contains("CPU core 0 counters reset")));
+    }
+
+    @Test
+    void clampsBusyPercentTo100() {
+        MetricsSample first = sample(T0, cpu(500, 0, 100, 400, 0, null),
+                disk(1000, 2000, 10, 20, 0),
+                network(1000, 2000, 10, 20));
+        MetricsSample second = sample(T1, cpu(540, 0, 110, 450, 0, null),
+                disk(2000, 4000, 20, 40, 100000),
+                network(3000, 6000, 30, 60));
+
+        MetricsSample result = MetricsDeltas.apply(first, second);
+
+        assertEquals(100.0, result.getDisks().get(0).getBusyPercent(), 0.001);
+    }
+
+    @Test
     void leavesRatesNullWithoutElapsedTime() {
         MetricsSample first = sample(T0, cpu(500, 0, 100, 400, 0, null),
                 disk(1000, 2000, 10, 20, 100),
