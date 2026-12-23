@@ -18,6 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.jutils.jhardware.metrics.HardwareMetrics;
+import org.jutils.jhardware.metrics.MetricsSample;
 import org.jutils.jhardware.model.NetworkInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -67,6 +69,25 @@ class WindowsHardwareInfoIntegrationTest {
         assertNotNull(service.getBatteryInfo());
         // A Windows VM normally has at least one Win32_DiskDrive.
         assertFalse(service.getStorageInfo().getDisks().isEmpty());
+    }
+
+    @Test
+    void metricsSampleAndDeltaDoNotThrow() throws Exception {
+        HardwareMetrics metrics = serviceMetrics();
+        MetricsSample first = metrics.sample();
+        Thread.sleep(250L);
+        MetricsSample second = metrics.sampleSince(first);
+
+        assertNotNull(first.getCpu());
+        assertNotNull(second.getCpu());
+        assertNotNull(first.getMemory());
+        assertNotNull(second.getMemory());
+        assertNotNull(first.getDisks());
+        assertNotNull(first.getNetwork());
+    }
+
+    private static HardwareMetrics serviceMetrics() {
+        return new HardwareInfoService().metrics();
     }
 
     @Test
