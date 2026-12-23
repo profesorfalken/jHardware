@@ -16,7 +16,6 @@ package org.jutils.jhardware.metrics;
 import org.jutils.jhardware.UnsupportedOperatingSystemException;
 import org.jutils.jhardware.util.CommandRunner;
 import org.jutils.jhardware.util.OsFamily;
-import org.jutils.jhardware.util.SystemCommandRunner;
 
 /**
  * Creates the metrics implementation for an operating-system family.
@@ -33,8 +32,6 @@ public final class MetricsFactory {
      */
     public static HardwareMetrics create(OsFamily os, CommandRunner runner) {
         OsFamily family = os == null ? OsFamily.current() : os;
-        CommandRunner commandRunner = runner == null
-                ? SystemCommandRunner.defaultRunner() : runner;
         switch (family) {
             case LINUX:
                 return new DefaultHardwareMetrics(
