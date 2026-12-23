@@ -180,7 +180,7 @@ public final class HardwareInfoService {
      * @return a metrics reader
      */
     public HardwareMetrics metrics() {
-        return MetricsFactory.create(osFamily, commandRunner);
+        return MetricsFactory.create(osFamily);
     }
 
     /**
