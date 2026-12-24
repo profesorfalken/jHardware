@@ -148,6 +148,72 @@ class MetricsDeltasTest {
     }
 
     @Test
+    void warnsWhenCpuCountersDoNotAdvance() {
+        CpuSample previous = cpu(500, 0, 100, 400, 0, null);
+        CpuSample current = cpu(500, 0, 100, 400, 0, null);
+        MetricsSample first = sample(T0, previous,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+        MetricsSample second = sample(T1, current,
+                disk(1000, 2000, 10, 20, 100),
+                network(1000, 2000, 10, 20));
+
+        MetricsSample result = MetricsDeltas.apply(first, second);
+
+        assertNull(result.getCpu().getLoadPercent());
+        assertTrue(result.getWarnings().stream().anyMatch(
+                warning -> warning.contains("did not advance")));
+    }
+
+    @Test
+    void omitsDisappearedDevicesAndLeavesNewOnesWithoutRates() {
+        MetricsSample first = new MetricsSample(T0,
+                cpu(500, 0, 100, 400, 0, null),
+                new MemorySample(T0, 100L, 50L, 60L, 0L, 0L, 0L, 0L),
+                Collections.singletonList(diskFor("sda", 1000, 2000, 10, 20, 100)),
+                Collections.singletonList(networkFor("eth0", 1000, 2000, 10, 20)),
+                Collections.<String>emptyList());
+        MetricsSample second = new MetricsSample(T1,
+                cpu(540, 0, 110, 450, 0, null),
+                new MemorySample(T1, 100L, 50L, 60L, 0L, 0L, 0L, 0L),
+                Collections.singletonList(diskFor("sdb", 2000, 4000, 20, 40, 200)),
+                Collections.singletonList(networkFor("eth1", 3000, 6000, 30, 60)),
+                Collections.<String>emptyList());
+
+        MetricsSample result = MetricsDeltas.apply(first, second);
+
+        assertEquals(1, result.getDisks().size());
+        assertEquals("sdb", result.getDisks().get(0).getDevice());
+        assertNull(result.getDisks().get(0).getReadBytesPerSecond());
+        assertEquals(1, result.getNetwork().size());
+        assertEquals("eth1", result.getNetwork().get(0).getInterfaceName());
+        assertNull(result.getNetwork().get(0).getRxBytesPerSecond());
+    }
+
+    @Test
+    void warnsWhenTimestampsAreMissing() {
+        MetricsSample first = new MetricsSample(null,
+                cpu(500, 0, 100, 400, 0, null),
+                new MemorySample(null, 100L, 50L, 60L, 0L, 0L, 0L, 0L),
+                Collections.singletonList(disk(1000, 2000, 10, 20, 100)),
+                Collections.singletonList(network(1000, 2000, 10, 20)),
+                Collections.<String>emptyList());
+        MetricsSample second = new MetricsSample(null,
+                cpu(540, 0, 110, 450, 0, null),
+                new MemorySample(null, 100L, 50L, 60L, 0L, 0L, 0L, 0L),
+                Collections.singletonList(disk(2000, 4000, 20, 40, 1100)),
+                Collections.singletonList(network(3000, 6000, 30, 60)),
+                Collections.<String>emptyList());
+
+        MetricsSample result = MetricsDeltas.apply(first, second);
+
+        assertNull(result.getCpu().getLoadPercent());
+        assertNull(result.getDisks().get(0).getReadBytesPerSecond());
+        assertTrue(result.getWarnings().stream().anyMatch(
+                warning -> warning.contains("no timestamp")));
+    }
+
+    @Test
     void initialSampleHasNoRates() {
         MetricsSample sample = sample(T0, cpu(500, 0, 100, 400, 0, null),
                 disk(1000, 2000, 10, 20, 100),
@@ -188,6 +254,18 @@ class MetricsDeltasTest {
     private static NetworkCounters network(long rxBytes, long txBytes,
             long rxPackets, long txPackets) {
         return new NetworkCounters("eth0", T0, rxBytes, txBytes, rxPackets,
+                txPackets, 0L, 0L, 0L, 0L, null, null, null, null);
+    }
+
+    private static DiskCounters diskFor(String name, long readBytes, long writeBytes,
+            long reads, long writes, long busyMillis) {
+        return new DiskCounters(name, T0, readBytes, writeBytes, reads, writes,
+                busyMillis, null, null, null, null, null);
+    }
+
+    private static NetworkCounters networkFor(String name, long rxBytes,
+            long txBytes, long rxPackets, long txPackets) {
+        return new NetworkCounters(name, T0, rxBytes, txBytes, rxPackets,
                 txPackets, 0L, 0L, 0L, 0L, null, null, null, null);
     }
 }

@@ -28,8 +28,19 @@ class MetricsFactoryTest {
     }
 
     @Test
+    void createsWindowsMetricsReader() {
+        assertNotNull(MetricsFactory.create(OsFamily.WINDOWS));
+    }
+
+    @Test
     void rejectsUnsupportedMacOs() {
         assertThrows(UnsupportedOperatingSystemException.class,
                 () -> MetricsFactory.create(OsFamily.MACOS));
+    }
+
+    @Test
+    void rejectsUnknownOs() {
+        assertThrows(UnsupportedOperatingSystemException.class,
+                () -> MetricsFactory.create(OsFamily.UNKNOWN));
     }
 }

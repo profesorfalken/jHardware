@@ -59,6 +59,21 @@ class WindowsMetricsReaderTest {
     }
 
     @Test
+    void ignoresInvalidCpuValuesAndClampsPercentages() {
+        List<Map<String, String>> rows = Arrays.asList(
+                TestData.map("Name", "_Total", "PercentProcessorTime", "150"),
+                TestData.map("Name", "0", "PercentProcessorTime", "-3"),
+                TestData.map("Name", "1", "PercentProcessorTime", "not-a-number"));
+        List<String> warnings = new ArrayList<>();
+
+        CpuSample cpu = WindowsMetricsReader.parseCpu(Instant.EPOCH, rows,
+                null, null, warnings);
+
+        assertEquals(100.0, cpu.getLoadPercent(), 0.001);
+        assertEquals(0, cpu.getCores().size());
+    }
+
+    @Test
     void parsesMemoryAndDiskCounters() {
         List<String> warnings = new ArrayList<>();
         MemorySample memory = WindowsMetricsReader.parseMemory(Instant.EPOCH,
@@ -127,5 +142,32 @@ class WindowsMetricsReaderTest {
         assertTrue(disks.isEmpty());
         assertTrue(network.isEmpty());
         assertTrue(warnings.size() >= 3);
+    }
+
+    @Test
+    void fallsBackToFreeMemoryAndInstanceName() {
+        List<String> warnings = new ArrayList<>();
+        MemorySample memory = WindowsMetricsReader.parseMemory(Instant.EPOCH,
+                TestData.map("TotalVisibleMemorySize", "1000",
+                        "FreePhysicalMemory", "200"),
+                TestData.map(), warnings);
+        List<DiskCounters> disks = WindowsMetricsReader.parseDisks(Instant.EPOCH,
+                Collections.singletonList(TestData.map(
+                        "InstanceName", "0 C:",
+                        "DiskReadBytesPersec", "10")), warnings);
+
+        assertEquals(Long.valueOf(200L * 1024), memory.getAvailableBytes());
+        assertEquals(1, disks.size());
+        assertEquals("0 C:", disks.get(0).getDevice());
+        assertEquals(Long.valueOf(10L), disks.get(0).getReadBytes());
+    }
+
+    @Test
+    void filetimeCombinesLowAndHighWords() {
+        WindowsMetricsReader.FILETIME time = new WindowsMetricsReader.FILETIME();
+        time.dwLowDateTime = 0x00000001;
+        time.dwHighDateTime = 0x00000001;
+
+        assertEquals(0x0000000100000001L, time.value());
     }
 }

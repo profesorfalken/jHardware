@@ -80,10 +80,28 @@ class WindowsHardwareInfoIntegrationTest {
 
         assertNotNull(first.getCpu());
         assertNotNull(second.getCpu());
+        assertNotNull(first.getCpu().getTotalTimes());
+        assertFalse(first.getCpu().getCores().isEmpty());
         assertNotNull(first.getMemory());
         assertNotNull(second.getMemory());
-        assertNotNull(first.getDisks());
-        assertNotNull(first.getNetwork());
+        assertNotNull(first.getMemory().getTotalBytes());
+        assertTrue(first.getMemory().getTotalBytes() > 0L);
+        assertFalse(first.getDisks().isEmpty());
+        assertFalse(first.getNetwork().isEmpty());
+
+        Double load = second.getCpu().getLoadPercent();
+        assertNotNull(load);
+        assertTrue(load >= 0.0 && load <= 100.0);
+        assertTrue(second.getCpu().getCores().stream()
+                .anyMatch(core -> core.getLoadPercent() != null
+                        && core.getLoadPercent() >= 0.0
+                        && core.getLoadPercent() <= 100.0));
+        assertTrue(second.getDisks().stream().anyMatch(disk ->
+                disk.getReadBytesPerSecond() != null
+                        || disk.getWriteBytesPerSecond() != null));
+        assertTrue(second.getNetwork().stream().anyMatch(network ->
+                network.getRxBytesPerSecond() != null
+                        || network.getTxBytesPerSecond() != null));
     }
 
     private static HardwareMetrics serviceMetrics() {

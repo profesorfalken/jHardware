@@ -56,6 +56,29 @@ class LinuxMetricsReaderTest {
     }
 
     @Test
+    void skipsMalformedCpuAndShortDiskRowsWithWarnings() throws Exception {
+        Path stat = tempDir.resolve("stat");
+        TestData.write(stat,
+                "cpu  100 0 20 800 10 5 5 0\n"
+                + "cpu0 50 bad 10 400 5 2 2 0\n");
+        Path block = Files.createDirectories(tempDir.resolve("block"));
+        Path sda = Files.createDirectories(block.resolve("sda"));
+        TestData.write(sda.resolve("stat"), "1 2 3 4 5\n");
+        LinuxMetricsReader reader = new LinuxMetricsReader(stat,
+                tempDir.resolve("meminfo"), tempDir.resolve("netdev"), block);
+        List<String> warnings = new ArrayList<>();
+
+        CpuSample cpu = reader.readCpu(Instant.EPOCH, warnings);
+        List<DiskCounters> disks = reader.readDisks(Instant.EPOCH, warnings);
+
+        assertNotNull(cpu.getTotalTimes());
+        assertTrue(cpu.getCores().isEmpty());
+        assertTrue(disks.isEmpty());
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("malformed CPU line")));
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("No block-device")));
+    }
+
+    @Test
     void parsesMemoryAndNetworkFiles() throws Exception {
         Path meminfo = tempDir.resolve("meminfo");
         TestData.write(meminfo,
