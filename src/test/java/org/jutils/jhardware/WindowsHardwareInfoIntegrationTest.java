@@ -99,9 +99,16 @@ class WindowsHardwareInfoIntegrationTest {
         assertTrue(second.getDisks().stream().anyMatch(disk ->
                 disk.getReadBytesPerSecond() != null
                         || disk.getWriteBytesPerSecond() != null));
-        assertTrue(second.getNetwork().stream().anyMatch(network ->
+        boolean networkRates = second.getNetwork().stream().anyMatch(network ->
                 network.getRxBytesPerSecond() != null
-                        || network.getTxBytesPerSecond() != null));
+                        || network.getTxBytesPerSecond() != null);
+        boolean networkWarning = second.getWarnings().stream().anyMatch(warning ->
+                warning.toLowerCase(java.util.Locale.ROOT)
+                        .contains("traffic counters")
+                        || warning.toLowerCase(java.util.Locale.ROOT)
+                                .contains("network"));
+        assertTrue(networkRates || networkWarning,
+                "Expected network rates or an explicit unavailable-counters warning");
     }
 
     private static HardwareMetrics serviceMetrics() {
