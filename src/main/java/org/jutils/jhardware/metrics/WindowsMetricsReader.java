@@ -145,9 +145,8 @@ final class WindowsMetricsReader implements MetricsReader {
     public List<DiskCounters> readDisks(Instant timestamp, List<String> warnings) {
         return parseDisks(timestamp,
                 WmiSupport.list("root/cimv2", PERF_DISK, Arrays.asList(
-                        "Name", "InstanceName", "DiskReadBytesPersec",
-                        "DiskWriteBytesPersec", "DiskReadsPersec",
-                        "DiskWritesPersec")), warnings);
+                        "Name", "DiskReadBytesPersec", "DiskWriteBytesPersec",
+                        "DiskReadsPersec", "DiskWritesPersec")), warnings);
     }
 
     static List<DiskCounters> parseDisks(Instant timestamp,
