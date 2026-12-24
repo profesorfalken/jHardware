@@ -9,7 +9,7 @@ Hardware information for Java applications. jHardware exposes typed models for
 the CPU, memory, BIOS, motherboard, operating system, network interfaces,
 displays, graphics cards, battery and storage devices.
 
-**Version 1.3.0 supports Java 8+ on Linux and Windows.** macOS is not supported
+**Version 1.4.0 supports Java 8+ on Linux and Windows.** macOS is not supported
 in 1.x.
 
 ## Installation
@@ -20,14 +20,14 @@ Maven:
 <dependency>
     <groupId>org.jhardware</groupId>
     <artifactId>jHardware</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
 </dependency>
 ```
 
 Gradle:
 
 ```groovy
-implementation 'org.jhardware:jHardware:1.3.0'
+implementation 'org.jhardware:jHardware:1.4.0'
 ```
 
 ## Quick start
@@ -149,6 +149,64 @@ Caching is disabled by default. `CachePolicy.ttl(Duration)` enables it;
 are shared and must be treated as read-only. Display/GPU data may also be cached
 until `invalidateAll()`.
 
+## Optional: live metrics
+
+Inventory snapshots describe the machine. For CPU load, I/O rates or network
+throughput, use the opt-in live-metrics reader:
+
+```java
+import org.jutils.jhardware.HardwareInfo;
+import org.jutils.jhardware.metrics.DiskCounters;
+import org.jutils.jhardware.metrics.HardwareMetrics;
+import org.jutils.jhardware.metrics.MetricsSample;
+import org.jutils.jhardware.metrics.NetworkCounters;
+
+HardwareMetrics metrics = HardwareInfo.getMetrics();
+
+MetricsSample first = metrics.sample();
+Thread.sleep(2000);
+MetricsSample second = metrics.sampleSince(first);
+
+if (second.getCpu() != null) {
+    System.out.println("CPU load: " + second.getCpu().getLoadPercent());
+}
+for (NetworkCounters network : second.getNetwork()) {
+    System.out.println(network.getInterfaceName() + " RX bytes/s: "
+            + network.getRxBytesPerSecond());
+}
+for (DiskCounters disk : second.getDisks()) {
+    System.out.println(disk.getDevice() + " read bytes/s: "
+            + disk.getReadBytesPerSecond());
+}
+```
+
+- `sample()` returns cumulative counters and no computed rates. Windows can
+  also populate CPU load directly from its performance counters.
+- `sampleSince(previous)` computes CPU load and per-second rates from the
+  previous sample. Use an interval of at least a few hundred milliseconds;
+  faster samples may not see any counter advance and return a `null` load with
+  a warning instead of a fake reset.
+- A counter that decreases is treated as a reset: its rate is `null` and a
+  warning is added; it is never reported as a negative rate.
+- Fields the platform does not expose stay `null`; computed rates and CPU load
+  are `null` when counters cannot be compared. Some CPU time slots are zero on
+  Windows because they are not meaningful in its counter model.
+- Metrics are separate from the inventory cache and do not change
+  `HardwareSnapshot`.
+- CPU, memory, disk and network metrics are available on Linux and Windows;
+  platform-specific gaps stay `null` (for example, disk busy time and swap are
+  not reported on Windows, and per-core raw CPU times may be `null` there).
+- CPU times are in platform-specific units; compare them through
+  `sampleSince()`, not as absolute values.
+- A device or interface without a matching previous sample has `null` rates;
+  a device that disappears is omitted from the next sample.
+- Windows metric reads can take longer than Linux because they query several
+  system counters through WMI/JNA; an unavailable counter degrades to `null`
+  and a warning instead of aborting the sample.
+- Live process metrics are outside jHardware's scope.
+
+`HardwareMetrics` is also available from `HardwareInfoService.metrics()`.
+
 ## Typed accessors
 
 String getters are always available. Common values also have parsed accessors:
@@ -223,8 +281,8 @@ with `--enable-native-access=ALL-UNNAMED` if you want to silence it.
 
 ## Compatibility
 
-The public and protected API is binary and source compatible with 1.2.0.
-1.3.0 is additive: existing calls to `HardwareInfo`, the component models and
+The public and protected API is binary and source compatible with 1.3.0.
+1.4.0 is additive: existing calls to `HardwareInfo`, the component models and
 the 1.0/1.1 constructors keep working.
 
 Since 1.3.0, transitive dependencies use SLF4J 2.x. Applications that carry an

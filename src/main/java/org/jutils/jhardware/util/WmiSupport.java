@@ -45,6 +45,48 @@ public final class WmiSupport {
     }
 
     /**
+     * @param wmiClass  WMI class
+     * @param properties explicit property list; avoids a second WMI script
+     * @return the first object as a map, or an empty map
+     */
+    public static Map<String, String> object(WMIClass wmiClass,
+            List<String> properties) {
+        if (properties == null || properties.isEmpty()) {
+            return object(wmiClass);
+        }
+        try {
+            Map<String, String> values = WMI4Java.get().properties(properties)
+                    .VBSEngine().getWMIObject(wmiClass);
+            return values == null
+                    ? java.util.Collections.<String, String>emptyMap() : values;
+        } catch (RuntimeException | LinkageError ex) {
+            return java.util.Collections.emptyMap();
+        }
+    }
+
+    /**
+     * @param wmiClass  WMI class
+     * @param properties explicit property list; avoids a second WMI script
+     * @return every object as a list of maps, or an empty list
+     */
+    public static List<Map<String, String>> list(WMIClass wmiClass,
+            List<String> properties) {
+        if (properties == null || properties.isEmpty()) {
+            return list(wmiClass);
+        }
+        try {
+            List<Map<String, String>> values = WMI4Java.get().properties(properties)
+                    .VBSEngine().getWMIObjectList(wmiClass);
+            return values == null
+                    ? java.util.Collections.<Map<String, String>>emptyList()
+                    : java.util.Collections.unmodifiableList(
+                            new java.util.ArrayList<>(values));
+        } catch (RuntimeException | LinkageError ex) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    /**
      * @param wmiClass WMI class
      * @return every object as a list of maps, or an empty list
      */
@@ -70,6 +112,30 @@ public final class WmiSupport {
         try {
             List<Map<String, String>> values = WMI4Java.get().namespace(namespace)
                     .VBSEngine().getWMIObjectList(wmiClass);
+            return values == null
+                    ? java.util.Collections.<Map<String, String>>emptyList()
+                    : java.util.Collections.unmodifiableList(
+                            new java.util.ArrayList<>(values));
+        } catch (RuntimeException | LinkageError ex) {
+            return java.util.Collections.emptyList();
+        }
+    }
+
+    /**
+     * @param namespace  WMI namespace, for example {@code root/wmi}
+     * @param wmiClass   WMI class name
+     * @param properties explicit property list; avoids a second WMI script
+     * @return every object as a list of maps, or an empty list
+     */
+    public static List<Map<String, String>> list(String namespace,
+            String wmiClass, List<String> properties) {
+        if (properties == null || properties.isEmpty()) {
+            return list(namespace, wmiClass);
+        }
+        try {
+            List<Map<String, String>> values = WMI4Java.get().namespace(namespace)
+                    .properties(properties).VBSEngine()
+                    .getWMIObjectList(wmiClass);
             return values == null
                     ? java.util.Collections.<Map<String, String>>emptyList()
                     : java.util.Collections.unmodifiableList(
