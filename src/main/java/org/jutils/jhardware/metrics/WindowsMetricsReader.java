@@ -40,7 +40,8 @@ final class WindowsMetricsReader implements MetricsReader {
 
     @Override
     public CpuSample readCpu(Instant timestamp, List<String> warnings) {
-        List<Map<String, String>> rows = WmiSupport.list("root/cimv2", PERF_CPU);
+        List<Map<String, String>> rows = WmiSupport.list("root/cimv2", PERF_CPU,
+                Arrays.asList("Name", "PercentProcessorTime"));
         CpuTimes times = systemTimes(warnings);
         return parseCpu(timestamp, rows, times, cpuMhz(), warnings);
     }
@@ -101,18 +102,24 @@ final class WindowsMetricsReader implements MetricsReader {
     }
 
     private static Double cpuMhz() {
-        Map<String, String> cpu = WmiSupport.object(WMIClass.WIN32_PROCESSOR);
-        String value = HardwareInfoUtils.firstNonBlank(
-                cpu.get("CurrentClockSpeed"), cpu.get("MaxClockSpeed"));
-        Integer mhz = integer(value);
-        return mhz == null ? null : mhz.doubleValue();
+        Map<String, String> cpu = WmiSupport.object(WMIClass.WIN32_PROCESSOR,
+                Arrays.asList("CurrentClockSpeed", "MaxClockSpeed"));
+        Integer current = integer(cpu.get("CurrentClockSpeed"));
+        if (current != null && current > 0) {
+            return current.doubleValue();
+        }
+        Integer max = integer(cpu.get("MaxClockSpeed"));
+        return max == null || max <= 0 ? null : max.doubleValue();
     }
 
     @Override
     public MemorySample readMemory(Instant timestamp, List<String> warnings) {
         return parseMemory(timestamp,
-                WmiSupport.object(WMIClass.WIN32_OPERATINGSYSTEM),
-                WmiSupport.object(WMIClass.WIN32_PERFFORMATTEDDATA_PERFOS_MEMORY),
+                WmiSupport.object(WMIClass.WIN32_OPERATINGSYSTEM,
+                        Arrays.asList("TotalVisibleMemorySize",
+                                "FreePhysicalMemory")),
+                WmiSupport.object(WMIClass.WIN32_PERFFORMATTEDDATA_PERFOS_MEMORY,
+                        Arrays.asList("AvailableKBytes")),
                 warnings);
     }
 
@@ -137,7 +144,10 @@ final class WindowsMetricsReader implements MetricsReader {
     @Override
     public List<DiskCounters> readDisks(Instant timestamp, List<String> warnings) {
         return parseDisks(timestamp,
-                WmiSupport.list("root/cimv2", PERF_DISK), warnings);
+                WmiSupport.list("root/cimv2", PERF_DISK, Arrays.asList(
+                        "Name", "InstanceName", "DiskReadBytesPersec",
+                        "DiskWriteBytesPersec", "DiskReadsPersec",
+                        "DiskWritesPersec")), warnings);
     }
 
     static List<DiskCounters> parseDisks(Instant timestamp,
@@ -176,7 +186,7 @@ final class WindowsMetricsReader implements MetricsReader {
     @Override
     public List<NetworkCounters> readNetwork(Instant timestamp,
             List<String> warnings) {
-        NetworkInfo info = new WindowsNetworkInfo().getInfo();
+        NetworkInfo info = new WindowsNetworkInfo(false).getInfo();
         warnings.addAll(info.getWarnings());
         return parseNetwork(timestamp, info.getNetworkInterfaces(), warnings);
     }
@@ -209,7 +219,10 @@ final class WindowsMetricsReader implements MetricsReader {
 
     private static Double percentage(String raw) {
         Long parsed = parseLong(raw);
-        return parsed == null ? null : parsed.doubleValue();
+        if (parsed == null) {
+            return null;
+        }
+        return Math.max(0.0, Math.min(100.0, parsed.doubleValue()));
     }
 
     private static Integer integer(String raw) {

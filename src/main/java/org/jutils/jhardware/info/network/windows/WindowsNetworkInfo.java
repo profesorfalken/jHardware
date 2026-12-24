@@ -15,6 +15,7 @@ package org.jutils.jhardware.info.network.windows;
 
 import com.profesorfalken.wmi4java.WMIClass;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -39,15 +40,41 @@ import org.jutils.jhardware.util.WmiSupport;
  */
 public final class WindowsNetworkInfo extends AbstractNetworkInfo {
 
+    private final boolean includeGateway;
+
+    public WindowsNetworkInfo() {
+        this(true);
+    }
+
+    /**
+     * @param includeGateway whether to query adapter configurations for the
+     *                       default gateway
+     */
+    public WindowsNetworkInfo(boolean includeGateway) {
+        this.includeGateway = includeGateway;
+    }
+
     @Override
     protected NetworkInfo parseNetworkInfo() {
         NetworkInfoCollector.Result collected = NetworkInfoCollector.collect(null);
         List<Map<String, String>> adapters = WmiSupport.list(
-                WMIClass.WIN32_NETWORKADAPTER);
-        List<Map<String, String>> configurations = WmiSupport.list(
-                WMIClass.WIN32_NETWORKADAPTERCONFIGURATION);
+                WMIClass.WIN32_NETWORKADAPTER, Arrays.asList(
+                        "MACAddress", "NetConnectionID", "Name", "Speed",
+                        "NetConnectionStatus"));
+        List<Map<String, String>> configurations = includeGateway
+                ? WmiSupport.list(WMIClass.WIN32_NETWORKADAPTERCONFIGURATION,
+                        Arrays.asList("MACAddress", "Name", "DefaultIPGateway"))
+                : java.util.Collections.emptyList();
         List<Map<String, String>> counters = WmiSupport.list("root/cimv2",
-                "Win32_PerfRawData_Tcpip_NetworkInterface");
+                "Win32_PerfRawData_Tcpip_NetworkInterface", Arrays.asList(
+                        "Name", "BytesReceivedPersec", "BytesSentPersec",
+                        "PacketsReceivedUnicastPersec",
+                        "PacketsReceivedNonUnicastPersec",
+                        "PacketsSentUnicastPersec",
+                        "PacketsSentNonUnicastPersec",
+                        "PacketsReceivedPersec", "PacketsSentPersec",
+                        "PacketsReceivedErrors", "PacketsOutboundErrors",
+                        "PacketsReceivedDiscarded", "PacketsOutboundDiscarded"));
         List<NetworkInterfaceInfo> interfaces = new ArrayList<>();
         Set<Map<String, String>> claimed = Collections.newSetFromMap(
                 new IdentityHashMap<Map<String, String>, Boolean>());
