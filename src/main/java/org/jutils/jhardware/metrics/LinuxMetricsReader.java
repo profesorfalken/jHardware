@@ -72,6 +72,7 @@ final class LinuxMetricsReader implements MetricsReader {
                 }
                 CpuTimes times = parseCpuTimes(parts);
                 if (times == null) {
+                    warnings.add("Skipped malformed CPU line for " + parts[0]);
                     continue;
                 }
                 if ("cpu".equals(parts[0])) {
@@ -79,8 +80,11 @@ final class LinuxMetricsReader implements MetricsReader {
                 } else {
                     Matcher matcher = CPU_CORE.matcher(parts[0]);
                     if (matcher.matches()) {
-                        cores.add(new CpuCoreSample(
-                                Integer.parseInt(matcher.group(1)), times, null));
+                        int index = HardwareInfoUtils.parseInt(
+                                matcher.group(1), -1);
+                        if (index >= 0) {
+                            cores.add(new CpuCoreSample(index, times, null));
+                        }
                     }
                 }
             }
@@ -101,8 +105,15 @@ final class LinuxMetricsReader implements MetricsReader {
         long[] values = new long[8];
         for (int i = 0; i < values.length; i++) {
             int index = i + 1;
-            values[i] = index < parts.length
-                    ? HardwareInfoUtils.parseLong(parts[index], 0L) : 0L;
+            if (index >= parts.length) {
+                values[i] = 0L;
+                continue;
+            }
+            long value = HardwareInfoUtils.parseLong(parts[index], -1L);
+            if (value < 0L) {
+                return null;
+            }
+            values[i] = value;
         }
         return new CpuTimes(values[0], values[1], values[2], values[3],
                 values[4], values[5], values[6], values[7]);
@@ -177,31 +188,40 @@ final class LinuxMetricsReader implements MetricsReader {
                 if (isPseudoDevice(name)) {
                     continue;
                 }
-                Path stat = device.resolve("stat");
-                if (!Files.isReadable(stat)) {
-                    continue;
+                try {
+                    Path stat = device.resolve("stat");
+                    if (!Files.isReadable(stat)) {
+                        continue;
+                    }
+                    String content = new String(Files.readAllBytes(stat),
+                            StandardCharsets.UTF_8).trim();
+                    String[] fields = content.split("\\s+");
+                    if (fields.length < 11) {
+                        continue;
+                    }
+                    Long reads = parseNullable(fields[0]);
+                    Long sectorsRead = parseNullable(fields[2]);
+                    Long writes = parseNullable(fields[4]);
+                    Long sectorsWritten = parseNullable(fields[6]);
+                    Long busyMillis = parseNullable(fields[9]);
+                    if (reads == null || writes == null || sectorsRead == null
+                            || sectorsWritten == null) {
+                        continue;
+                    }
+                    disks.add(new DiskCounters(name, timestamp,
+                            multiply(sectorsRead, 512L),
+                            multiply(sectorsWritten, 512L), reads, writes,
+                            busyMillis, null, null, null, null, null));
+                } catch (IOException | SecurityException ex) {
+                    warnings.add("Cannot read disk " + name + ": "
+                            + ex.getMessage());
                 }
-                String content = new String(Files.readAllBytes(stat),
-                        StandardCharsets.UTF_8).trim();
-                String[] fields = content.split("\\s+");
-                if (fields.length < 11) {
-                    continue;
-                }
-                Long reads = parseNullable(fields[0]);
-                Long sectorsRead = parseNullable(fields[2]);
-                Long writes = parseNullable(fields[4]);
-                Long sectorsWritten = parseNullable(fields[6]);
-                Long busyMillis = parseNullable(fields[9]);
-                if (reads == null || writes == null || sectorsRead == null
-                        || sectorsWritten == null) {
-                    continue;
-                }
-                disks.add(new DiskCounters(name, timestamp,
-                        multiply(sectorsRead, 512L), multiply(sectorsWritten, 512L),
-                        reads, writes, busyMillis, null, null, null, null, null));
             }
         } catch (IOException | SecurityException | UncheckedIOException ex) {
             warnings.add("Cannot read block devices: " + ex.getMessage());
+        }
+        if (disks.isEmpty()) {
+            warnings.add("No block-device counters were found in " + blockRoot);
         }
         return disks;
     }
@@ -237,6 +257,9 @@ final class LinuxMetricsReader implements MetricsReader {
             warnings.add("Cannot read " + netDev + ": " + ex.getMessage());
         }
         interfaces.sort(Comparator.comparing(NetworkCounters::getInterfaceName));
+        if (interfaces.isEmpty()) {
+            warnings.add("No network interfaces were found in " + netDev);
+        }
         return interfaces;
     }
 

@@ -62,12 +62,19 @@ final class MetricsDeltas {
         if (seconds > 0.0 && previous != null) {
             Long totalDelta = delta(previous.getTotalTimes(), current.getTotalTimes());
             Long idleDelta = idleDelta(previous.getTotalTimes(), current.getTotalTimes());
+            boolean hasTimes = previous.getTotalTimes() != null
+                    && current.getTotalTimes() != null;
             if (totalDelta != null && idleDelta != null && totalDelta > 0L
                     && idleDelta >= 0L && idleDelta <= totalDelta) {
                 load = clamp(100.0 * (totalDelta - idleDelta) / totalDelta);
-            } else if (previous.getTotalTimes() != null
-                    && current.getTotalTimes() != null) {
-                warnings.add("CPU counters reset or were unavailable; CPU load is null");
+            } else if (hasTimes && totalDelta != null && totalDelta == 0L) {
+                if (load == null) {
+                    warnings.add("CPU counters did not advance between samples; "
+                            + "derived CPU load is null");
+                }
+            } else if (hasTimes && load == null) {
+                warnings.add("CPU counters reset or were unavailable; "
+                        + "derived CPU load is null");
             }
         }
         Map<Integer, CpuCoreSample> previousCores = coreMap(previous);
@@ -78,10 +85,17 @@ final class MetricsDeltas {
             if (seconds > 0.0 && old != null) {
                 Long totalDelta = delta(old.getTimes(), core.getTimes());
                 Long idleDelta = idleDelta(old.getTimes(), core.getTimes());
+                boolean hasTimes = old.getTimes() != null
+                        && core.getTimes() != null;
                 if (totalDelta != null && idleDelta != null && totalDelta > 0L
                         && idleDelta >= 0L && idleDelta <= totalDelta) {
                     coreLoad = clamp(100.0 * (totalDelta - idleDelta) / totalDelta);
-                } else if (old.getTimes() != null && core.getTimes() != null) {
+                } else if (hasTimes && totalDelta != null && totalDelta == 0L) {
+                    if (coreLoad == null) {
+                        warnings.add("CPU core " + core.getIndex()
+                                + " counters did not advance; derived load is null");
+                    }
+                } else if (hasTimes && coreLoad == null) {
                     warnings.add("CPU core " + core.getIndex()
                             + " counters reset; load is null");
                 }

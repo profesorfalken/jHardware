@@ -174,8 +174,8 @@ public final class HardwareInfoService {
     }
 
     /**
-     * Creates an opt-in live-metrics reader for this service's OS and command
-     * runner. It does not use the inventory cache.
+     * Creates an opt-in live-metrics reader for this service's OS. It does not
+     * use the inventory cache or the command runner.
      *
      * @return a metrics reader
      */
