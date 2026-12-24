@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 class DefaultHardwareMetricsTest {
 
     @Test
-    void sampleSinceUsesPreviousSampleForLoad() {
+    void sampleSinceUsesPreviousSampleForLoad() throws Exception {
         final AtomicInteger calls = new AtomicInteger();
         MetricsReader reader = new MetricsReader() {
             @Override
@@ -65,6 +65,7 @@ class DefaultHardwareMetricsTest {
 
         MetricsSample first = metrics.sample();
         assertNull(first.getCpu().getLoadPercent());
+        Thread.sleep(5L);
         MetricsSample second = metrics.sampleSince(first);
 
         assertEquals(50.0, second.getCpu().getLoadPercent(), 0.001);
