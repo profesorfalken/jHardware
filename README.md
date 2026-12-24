@@ -156,8 +156,10 @@ throughput, use the opt-in live-metrics reader:
 
 ```java
 import org.jutils.jhardware.HardwareInfo;
+import org.jutils.jhardware.metrics.DiskCounters;
 import org.jutils.jhardware.metrics.HardwareMetrics;
 import org.jutils.jhardware.metrics.MetricsSample;
+import org.jutils.jhardware.metrics.NetworkCounters;
 
 HardwareMetrics metrics = HardwareInfo.getMetrics();
 
@@ -165,16 +167,25 @@ MetricsSample first = metrics.sample();
 Thread.sleep(2000);
 MetricsSample second = metrics.sampleSince(first);
 
-System.out.println("CPU load: " + second.getCpu().getLoadPercent());
-System.out.println("RX bytes/s: "
-        + second.getNetwork().get(0).getRxBytesPerSecond());
-System.out.println("Disk read bytes/s: "
-        + second.getDisks().get(0).getReadBytesPerSecond());
+if (second.getCpu() != null) {
+    System.out.println("CPU load: " + second.getCpu().getLoadPercent());
+}
+for (NetworkCounters network : second.getNetwork()) {
+    System.out.println(network.getInterfaceName() + " RX bytes/s: "
+            + network.getRxBytesPerSecond());
+}
+for (DiskCounters disk : second.getDisks()) {
+    System.out.println(disk.getDevice() + " read bytes/s: "
+            + disk.getReadBytesPerSecond());
+}
 ```
 
-- `sample()` returns cumulative counters and no computed rates.
+- `sample()` returns cumulative counters and no computed rates. Windows can
+  also populate CPU load directly from its performance counters.
 - `sampleSince(previous)` computes CPU load and per-second rates from the
-  previous sample.
+  previous sample. Use an interval of at least a few hundred milliseconds;
+  faster samples may not see any counter advance and return a `null` load with
+  a warning instead of a fake reset.
 - A counter that decreases is treated as a reset: its rate is `null` and a
   warning is added; it is never reported as a negative rate.
 - Fields the platform does not expose stay `null`; computed rates and CPU load
@@ -190,7 +201,8 @@ System.out.println("Disk read bytes/s: "
 - A device or interface without a matching previous sample has `null` rates;
   a device that disappears is omitted from the next sample.
 - Windows metric reads can take longer than Linux because they query several
-  system counters.
+  system counters through WMI/JNA; an unavailable counter degrades to `null`
+  and a warning instead of aborting the sample.
 - Live process metrics are outside jHardware's scope.
 
 `HardwareMetrics` is also available from `HardwareInfoService.metrics()`.

@@ -19,7 +19,8 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * A consistent set of cumulative metrics and optional computed rates.
+ * A set of cumulative metrics collected in one sampling call and optional
+ * computed rates.
  *
  * <p>The first sample from {@link HardwareMetrics#sample()} has no computed
  * rates; pass it to {@link HardwareMetrics#sampleSince(MetricsSample)} to

@@ -30,7 +30,8 @@ public interface HardwareMetrics {
     MetricsSample sample();
 
     /**
-     * @param previous earlier sample from the same metrics instance
+     * @param previous earlier sample from the same metrics instance; {@code null}
+     *                 behaves like {@link #sample()}
      * @return a new sample with CPU load and rates when counters advanced
      */
     MetricsSample sampleSince(MetricsSample previous);
