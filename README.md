@@ -16,6 +16,11 @@ Actively maintained. Latest release: 1.4.0 (December 2026). Java 8+; Linux and
 Windows. macOS is not supported in 1.x. See
 [Releases](https://github.com/profesorfalken/jHardware/releases).
 
+## Guides
+
+- [Hardware information and live metrics in Java: jHardware vs OSHI](https://profesorfalken.github.io/guides/hardware-info-java-jhardware-vs-oshi/)
+  — runnable example in [`examples/hardware-info-java-jhardware-vs-oshi`](examples/hardware-info-java-jhardware-vs-oshi).
+
 ## Installation
 
 Maven:
