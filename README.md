@@ -1,16 +1,20 @@
-# jHardware
-
 ![](https://img.shields.io/maven-central/v/org.jhardware/jHardware.svg)
+[![CI](https://github.com/profesorfalken/jHardware/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/profesorfalken/jHardware/actions/workflows/ci.yml)
 [![Javadoc](https://javadoc.io/badge2/org.jhardware/jHardware/javadoc.svg)](https://javadoc.io/doc/org.jhardware/jHardware)
 ![](https://img.shields.io/badge/Java-8%2B-orange)
 ![](https://img.shields.io/github/license/profesorfalken/jHardware.svg)
 
-Hardware information for Java applications. jHardware exposes typed models for
+# jHardware
+
+Hardware information and live metrics for Java applications. jHardware exposes typed models for
 the CPU, memory, BIOS, motherboard, operating system, network interfaces,
 displays, graphics cards, battery and storage devices.
 
-**Version 1.4.0 supports Java 8+ on Linux and Windows.** macOS is not supported
-in 1.x.
+## Status
+
+Actively maintained. Latest release: 1.4.0 (December 2026). Java 8+; Linux and
+Windows. macOS is not supported in 1.x. See
+[Releases](https://github.com/profesorfalken/jHardware/releases).
 
 ## Installation
 
@@ -301,10 +305,22 @@ deserialization.
 Release notes are published in
 [GitHub Releases](https://github.com/profesorfalken/jHardware/releases).
 
+## Used by
+
+- [Cisco AppDynamics On-Premise Enterprise Console](https://www.cisco.com/c/dam/en_us/about/doing_business/open_source/docs/CiscoAppDynamicsOn-PremiseEnterpriseConsole-2570-1755149054.pdf)
+  — its open-source attribution lists jHardware 0.8.6.
+- [Nastel gocypher-cybench](https://github.com/Nastel/gocypher-cybench-java/blob/master/gocypher-cybench-client/gocypher-cybench-runner/pom.xml)
+  — depends on jHardware 0.8.6.
+- [PC-Details](https://github.com/MattFLying/PC-Details) — a hardware and
+  software information library built on OSHI and jHardware.
+
 ## Similar projects
 
 - [OSHI](https://github.com/oshi/oshi) provides broader native coverage through
-  JNA.
+  JNA, including macOS. jHardware targets Linux and Windows only and reports
+  typed snapshots with explicit warnings when data is unavailable.
+- Java's `OperatingSystemMXBean` exposes OS load, memory and uptime, but no
+  hardware inventory.
 
 ## License
 
